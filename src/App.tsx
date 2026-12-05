@@ -6,6 +6,7 @@ import { useSession } from "./lib/session";
 import { AuditLog } from "./pages/AuditLog";
 import { AcceptInvite, SignIn } from "./pages/Auth";
 import { Catalogue } from "./pages/Catalogue";
+import { Coupons } from "./pages/Coupons";
 import { Customers } from "./pages/Customers";
 import { Orders } from "./pages/Orders";
 import { Payments } from "./pages/Payments";
@@ -30,6 +31,7 @@ const screens: Record<string, ReactNode> = {
   "/qc": <QualityControl />,
   "/shipments": <Shipments />,
   "/payments": <Payments />,
+  "/coupons": <Coupons />,
   "/staff": <StaffAndRoles />,
   "/website": <Website />,
   "/audit": <AuditLog />,
