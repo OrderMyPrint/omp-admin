@@ -1,33 +1,5 @@
 import { Link } from "react-router";
-import { ALL_ITEMS } from "../lib/nav";
 import { useSession } from "../lib/session";
-
-/** AD-DASH-01 (first slice): what this person can open. Widgets arrive with their modules. */
-export function Overview() {
-  const { me, can } = useSession();
-  const items = ALL_ITEMS.filter((i) => i.path !== "/" && can(i.permission));
-  return (
-    <>
-      <div className="page-header">
-        <div>
-          <h1 className="t-h2">Hello, {me?.name.split(" ")[0]}</h1>
-          <p className="t-body-s muted">Signed in as {me?.role?.name}. You can open the modules below.</p>
-        </div>
-      </div>
-      <div className="grid-2">
-        {items.map((item) => (
-          <Link key={item.path} to={item.path} className="card">
-            <div className="row">
-              <item.icon size={22} aria-hidden="true" />
-              <h2 className="t-h5">{item.label}</h2>
-            </div>
-            <p className="t-body-s muted">{item.ready ? "Open" : "Coming in a later phase"}</p>
-          </Link>
-        ))}
-      </div>
-    </>
-  );
-}
 
 /** Modules whose API isn't built yet. */
 export function ComingSoon({ label }: { label: string }) {

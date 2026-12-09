@@ -15,7 +15,8 @@ import { Production } from "./pages/Production";
 import { QualityControl } from "./pages/QualityControl";
 import { Quotations } from "./pages/Quotations";
 import { Shipments } from "./pages/Shipments";
-import { AccessDenied, ComingSoon, NotFound, Overview } from "./pages/Simple";
+import { OrderFlow, Overview, Reports, Settings } from "./pages/Insights";
+import { AccessDenied, ComingSoon, NotFound } from "./pages/Simple";
 import { StaffAndRoles } from "./pages/Staff";
 import { VisualEditor } from "./pages/VisualEditor";
 import { Website } from "./pages/Website";
@@ -35,6 +36,9 @@ const screens: Record<string, ReactNode> = {
   "/staff": <StaffAndRoles />,
   "/website": <Website />,
   "/audit": <AuditLog />,
+  "/order-map": <OrderFlow />,
+  "/reports": <Reports />,
+  "/settings": <Settings />,
 };
 
 /** Signed-in only; otherwise to the sign-in page. */

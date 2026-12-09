@@ -1,0 +1,847 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Download, MapPin } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { api } from "../lib/api";
+import { dateTimeText, errText, rupees } from "../lib/catalogue";
+import { useSession } from "../lib/session";
+
+/* AD-DASH-01 · Overview, AD-MAP-01 · Order flow, AD-RPT-01 · Reports, AD-SET-01 · Settings. */
+
+type Period = "today" | "7d" | "month";
+type Dashboard = {
+  period: Period;
+  generatedAt: string;
+  orders: {
+    placed: number;
+    previous: number;
+    awaitingPayment: number;
+    oldestUnpaidAt: string | null;
+    byStatus: { status: string; count: number }[];
+    onHold: number;
+    destinations: { state: string; count: number }[];
+  } | null;
+  production: { dueToday: number; overdue: number; byStatus: { status: string; count: number }[] } | null;
+  quotes: {
+    requested: number;
+    underReview: number;
+    sent: number;
+    accepted30d: number;
+    toAction: number;
+    oldestToActionAt: string | null;
+  } | null;
+  payments: {
+    attention: { id: string; orderId: string; orderNumber: string; amount: string; status: string; since: string }[];
+    refundsToApprove: number;
+    refundsToPay: number;
+  } | null;
+  revenue: { month: string; paidOrders: number; paidTotal: string; refunded: string } | null;
+};
+
+const PERIODS: Record<Period, [string, string]> = {
+  today: ["Today", "yesterday"],
+  "7d": ["Last 7 days", "the 7 days before"],
+  month: ["This month", "the same days last month"],
+};
+const ORDER_STATUS: Record<string, string> = {
+  AWAITING_PAYMENT: "Awaiting payment",
+  PAID: "Paid, not started",
+  IN_PRODUCTION: "In production",
+  READY_TO_DISPATCH: "Ready to dispatch",
+  DISPATCHED: "In transit",
+};
+const JOB_STATUS: Record<string, string> = {
+  QUEUED: "Queued",
+  PRINTING: "Printing",
+  FINISHING: "Finishing",
+  QUALITY_CHECK: "Quality check",
+};
+const BAR_TONES = [
+  "var(--omp-color-brand-orange)",
+  "var(--omp-color-cmyk-magenta)",
+  "var(--omp-color-brand-violet)",
+  "var(--omp-color-cmyk-cyan)",
+  "var(--omp-color-status-success-fg)",
+  "var(--omp-color-brand-navy)",
+];
+
+/** "3 h", "2 days" since a time. */
+function age(since: string | null, now = Date.now()) {
+  if (!since) return null;
+  const hours = Math.floor((now - Date.parse(since)) / 3600_000);
+  if (hours < 1) return "under 1 h";
+  return hours < 48 ? `${hours} h` : `${Math.floor(hours / 24)} days`;
+}
+
+const lakh = (value: string) => {
+  const n = Number(value);
+  return n >= 100_000 ? `₹${(n / 100_000).toFixed(n >= 1_000_000 ? 1 : 2)} L` : rupees(value);
+};
+
+function Bars({ rows, max }: { rows: { label: string; value: number; display?: string }[]; max?: number }) {
+  const top = max ?? Math.max(1, ...rows.map((r) => r.value));
+  return (
+    <ul className="bars">
+      {rows.map((r, i) => (
+        <li key={r.label}>
+          <span className="t-body-m">{r.label}</span>
+          <span className="bar-track" aria-hidden="true">
+            <span
+              className="bar-fill"
+              style={{ width: `${Math.round((r.value / top) * 100)}%`, background: BAR_TONES[i % BAR_TONES.length] }}
+            />
+          </span>
+          <span className="t-label-l">{r.display ?? r.value}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Kpi({ label, value, note, to }: { label: string; value: string | number; note?: string | null; to?: string }) {
+  const body = (
+    <>
+      <span className="t-label-m muted">{label}</span>
+      <span className="t-h1 kpi-value">{value}</span>
+      {note ? <span className="t-body-xs kpi-note">{note}</span> : null}
+    </>
+  );
+  return to ? (
+    <Link to={to} className="kpi">
+      {body}
+    </Link>
+  ) : (
+    <div className="kpi">{body}</div>
+  );
+}
+
+function downloadCsv(name: string, rows: (string | number)[][]) {
+  const cell = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const blob = new Blob([rows.map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" });
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function greeting(now = new Date()) {
+  const h = Number(now.toLocaleString("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }));
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+
+// ------------------------------------------------------------------ AD-DASH-01
+
+export function Overview() {
+  const { me } = useSession();
+  const [period, setPeriod] = useState<Period>("today");
+  const q = useQuery({
+    queryKey: ["dashboard", period],
+    queryFn: () => api<Dashboard>(`/admin/dashboard?period=${period}`),
+    refetchInterval: 120_000,
+  });
+  const d = q.data;
+
+  const exportCsv = () => {
+    if (!d) return;
+    const rows: (string | number)[][] = [
+      ["Figure", "Value"],
+      ["Period", PERIODS[period][0]],
+      ["Generated", dateTimeText(d.generatedAt)],
+    ];
+    if (d.orders) {
+      rows.push(["Orders placed", d.orders.placed], [`Orders placed, ${PERIODS[period][1]}`, d.orders.previous]);
+      d.orders.byStatus.forEach((s) => rows.push([ORDER_STATUS[s.status], s.count]));
+      rows.push(["On hold", d.orders.onHold]);
+    }
+    if (d.production) rows.push(["Jobs due today", d.production.dueToday], ["Jobs overdue", d.production.overdue]);
+    if (d.quotes) rows.push(["Quotes to action", d.quotes.toAction], ["Quotes sent, awaiting reply", d.quotes.sent]);
+    if (d.revenue)
+      rows.push(
+        [`Paid ${d.revenue.month} incl. GST`, d.revenue.paidTotal],
+        [`Refunded ${d.revenue.month}`, d.revenue.refunded],
+      );
+    downloadCsv(`overview-${period}.csv`, rows);
+  };
+
+  const diff = d?.orders ? d.orders.placed - d.orders.previous : 0;
+  return (
+    <>
+      <div className="page-header">
+        <div>
+          <h1 className="t-h2">
+            {greeting()}, {me?.name.split(" ")[0]}
+          </h1>
+          <p className="t-body-s muted">
+            {new Date().toLocaleDateString("en-IN", {
+              weekday: "long",
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            })}
+            {d
+              ? ` · updated ${new Date(d.generatedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`
+              : ""}
+          </p>
+        </div>
+        <div className="row">
+          <div className="field">
+            <label htmlFor="period">Period</label>
+            <select id="period" value={period} onChange={(e) => setPeriod(e.target.value as Period)}>
+              {Object.entries(PERIODS).map(([key, [label]]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button type="button" className="btn btn-secondary" onClick={exportCsv} disabled={!d}>
+            <Download size={18} aria-hidden="true" /> Export
+          </button>
+        </div>
+      </div>
+
+      {q.isError ? <div className="alert alert-error">{errText(q.error)}</div> : null}
+      {!d ? (
+        <p className="muted">Loading…</p>
+      ) : (
+        <>
+          <div className="kpis">
+            {d.orders ? (
+              <>
+                <Kpi
+                  label={`Orders · ${PERIODS[period][0].toLowerCase()}`}
+                  value={d.orders.placed}
+                  note={`${diff >= 0 ? "+" : ""}${diff} vs ${PERIODS[period][1]}`}
+                  to="/orders"
+                />
+                <Kpi
+                  label="Awaiting payment"
+                  value={d.orders.awaitingPayment}
+                  note={d.orders.oldestUnpaidAt ? `oldest ${age(d.orders.oldestUnpaidAt)}` : null}
+                  to="/orders"
+                />
+              </>
+            ) : null}
+            {d.production ? (
+              <Kpi
+                label="Jobs due today"
+                value={d.production.dueToday}
+                note={d.production.overdue ? `${d.production.overdue} overdue` : "none overdue"}
+                to="/production"
+              />
+            ) : null}
+            {d.quotes ? (
+              <Kpi
+                label="Quotes to action"
+                value={d.quotes.toAction}
+                note={d.quotes.oldestToActionAt ? `oldest ${age(d.quotes.oldestToActionAt)}` : null}
+                to="/quotations"
+              />
+            ) : null}
+            {d.revenue ? (
+              <Kpi
+                label="Paid this month"
+                value={lakh(d.revenue.paidTotal)}
+                note={`incl. GST · ${rupees(d.revenue.refunded)} refunded`}
+                to="/reports"
+              />
+            ) : null}
+          </div>
+
+          <div className="grid-2">
+            {d.orders ? (
+              <section className="card" aria-labelledby="orders-by-state">
+                <div className="row-between">
+                  <h2 id="orders-by-state" className="t-h5">
+                    Orders by state
+                  </h2>
+                  <Link to="/orders" className="link t-label-s">
+                    Open orders
+                  </Link>
+                </div>
+                <Bars rows={d.orders.byStatus.map((s) => ({ label: ORDER_STATUS[s.status], value: s.count }))} />
+                {d.orders.onHold ? (
+                  <p className="t-body-s text-error">
+                    {d.orders.onHold} {d.orders.onHold === 1 ? "order is" : "orders are"} on hold
+                  </p>
+                ) : null}
+              </section>
+            ) : null}
+
+            {d.production ? (
+              <section className="card" aria-labelledby="production-now">
+                <div className="row-between">
+                  <h2 id="production-now" className="t-h5">
+                    Production now
+                  </h2>
+                  <Link to="/production" className="link t-label-s">
+                    Production board
+                  </Link>
+                </div>
+                <Bars rows={d.production.byStatus.map((s) => ({ label: JOB_STATUS[s.status], value: s.count }))} />
+                <p className="t-body-xs muted">
+                  Artwork review joins this board when file storage is chosen (decision D-05).
+                </p>
+              </section>
+            ) : null}
+
+            {d.payments ? (
+              <section className="card" aria-labelledby="payments-attention">
+                <div className="row-between">
+                  <h2 id="payments-attention" className="t-h5">
+                    Payments needing attention
+                  </h2>
+                  <Link to="/payments" className="link t-label-s">
+                    Payments
+                  </Link>
+                </div>
+                {d.payments.attention.length ? (
+                  <ul className="list-rows">
+                    {d.payments.attention.map((p) => (
+                      <li key={p.id}>
+                        <div>
+                          <Link to={`/orders?order=${p.orderId}`} className="t-label-l">
+                            {p.orderNumber} · {rupees(p.amount)}
+                          </Link>
+                          <p className="t-body-xs muted">
+                            {p.status === "FAILED" ? "Payment failed" : "Gateway still pending"} · {age(p.since)} ago
+                          </p>
+                        </div>
+                        <span className={p.status === "FAILED" ? "badge badge-error" : "badge badge-warning"}>
+                          {p.status === "FAILED" ? "Failed" : "Pending"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="t-body-s muted">Nothing pending over 15 minutes and no failures in the last 7 days.</p>
+                )}
+                {d.payments.refundsToApprove || d.payments.refundsToPay ? (
+                  <Link to="/payments?tab=refunds" className="t-body-s link">
+                    Refunds: {d.payments.refundsToApprove} to approve · {d.payments.refundsToPay} to pay back
+                  </Link>
+                ) : null}
+              </section>
+            ) : null}
+
+            {d.quotes ? (
+              <section className="card" aria-labelledby="quotes-pipeline">
+                <div className="row-between">
+                  <h2 id="quotes-pipeline" className="t-h5">
+                    Quotes pipeline
+                  </h2>
+                  <Link to="/quotations" className="link t-label-s">
+                    Pipeline
+                  </Link>
+                </div>
+                <div className="stat-boxes">
+                  {[
+                    ["Requested", d.quotes.requested],
+                    ["Under review", d.quotes.underReview],
+                    ["Sent", d.quotes.sent],
+                    ["Accepted (30 days)", d.quotes.accepted30d],
+                  ].map(([label, n]) => (
+                    <div key={label} className="stat-box">
+                      <span className="t-h3">{n}</span>
+                      <span className="t-body-xs muted">{label}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+          </div>
+
+          {d.orders ? (
+            <section className="card" aria-labelledby="destinations">
+              <div className="row-between">
+                <h2 id="destinations" className="t-h5">
+                  Where active orders are going
+                </h2>
+                <Link to="/order-map" className="link t-label-s">
+                  Order flow →
+                </Link>
+              </div>
+              {d.orders.destinations.length ? (
+                <Bars rows={d.orders.destinations.map((s) => ({ label: s.state, value: s.count }))} />
+              ) : (
+                <p className="t-body-s muted">No active orders.</p>
+              )}
+              <p className="t-body-xs muted">The map view waits on the map provider decision (D-27).</p>
+            </section>
+          ) : null}
+          <p className="t-body-xs muted">You see the widgets your role allows.</p>
+        </>
+      )}
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ AD-MAP-01 (order flow; map waits on D-27)
+
+type Flow = {
+  days: number;
+  products: { id: string; name: string }[];
+  stages: { key: string; label: string; count: number; overdue?: number }[];
+  byState: { state: string; total: number; statuses: Record<string, number> }[];
+  exceptions: { orderId: string; orderNumber: string; reason: string | null; reviewOn: string | null; state: string }[];
+};
+
+export function OrderFlow() {
+  const [days, setDays] = useState("7");
+  const [productId, setProductId] = useState("");
+  const q = useQuery({
+    queryKey: ["order-flow", days, productId],
+    queryFn: () => api<Flow>(`/admin/order-flow?days=${days}${productId ? `&productId=${productId}` : ""}`),
+  });
+  const f = q.data;
+  const topStage = Math.max(1, ...(f?.stages.map((s) => s.count) ?? [1]));
+  return (
+    <>
+      <div className="page-header">
+        <div>
+          <h1 className="t-h2">Order map & flow</h1>
+          <p className="t-body-s muted">Where orders are in the pipeline and which states they are going to.</p>
+        </div>
+        <div className="row">
+          <div className="field">
+            <label htmlFor="flow-days">Period</label>
+            <select id="flow-days" value={days} onChange={(e) => setDays(e.target.value)}>
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+              <option value="90">Last 90 days</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="flow-product">Product</label>
+            <select id="flow-product" value={productId} onChange={(e) => setProductId(e.target.value)}>
+              <option value="">All products</option>
+              {f?.products.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+      {q.isError ? <div className="alert alert-error">{errText(q.error)}</div> : null}
+      {!f ? (
+        <p className="muted">Loading…</p>
+      ) : (
+        <>
+          <section className="card" aria-labelledby="flow-title">
+            <h2 id="flow-title" className="t-h5">
+              Order flow — where orders are right now
+            </h2>
+            <ol className="flow">
+              {f.stages.map((s) => (
+                <li key={s.key} className="flow-stage">
+                  <span className="t-label-s muted">{s.label}</span>
+                  <span className="t-h3">{s.count}</span>
+                  <span className="bar-track" aria-hidden="true">
+                    <span className="bar-fill" style={{ width: `${Math.round((s.count / topStage) * 100)}%` }} />
+                  </span>
+                  {s.overdue ? <span className="t-body-xs text-error">{s.overdue} overdue</span> : null}
+                </li>
+              ))}
+            </ol>
+            <p className="t-body-xs muted">
+              Placed, paid and delivered count the chosen period; the other stages are where orders are now.
+            </p>
+          </section>
+
+          <div className="layout-split">
+            <section className="card map-pending" aria-labelledby="map-title">
+              <MapPin size={28} aria-hidden="true" />
+              <h2 id="map-title" className="t-h5">
+                Map view
+              </h2>
+              <p className="t-body-s muted">
+                The map needs a provider that shows India&apos;s official boundaries, plus PIN-code locations (decision
+                D-27). Until then, the list on the right shows the same figures by state.
+              </p>
+            </section>
+            <div className="stack">
+              <section className="card" aria-labelledby="by-state">
+                <h2 id="by-state" className="t-h5">
+                  By state (active orders)
+                </h2>
+                {f.byState.length ? (
+                  <Bars rows={f.byState.map((s) => ({ label: s.state, value: s.total }))} />
+                ) : (
+                  <p className="t-body-s muted">No active orders.</p>
+                )}
+              </section>
+              <section className="card" aria-labelledby="exceptions">
+                <h2 id="exceptions" className="t-h5">
+                  Exceptions ({f.exceptions.length})
+                </h2>
+                {f.exceptions.length ? (
+                  <ul className="list-rows">
+                    {f.exceptions.map((e) => (
+                      <li key={e.orderId}>
+                        <div>
+                          <Link to={`/orders?order=${e.orderId}`} className="t-label-l">
+                            {e.orderNumber} · on hold
+                          </Link>
+                          <p className="t-body-xs muted">
+                            {e.state}
+                            {e.reason ? ` · ${e.reason}` : ""}
+                            {e.reviewOn ? ` · review ${new Date(e.reviewOn).toLocaleDateString("en-IN")}` : ""}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="t-body-s muted">No orders on hold.</p>
+                )}
+              </section>
+            </div>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ AD-RPT-01
+
+type Report = {
+  from: string;
+  to: string;
+  revenue: {
+    paidOrders: number;
+    itemsExclGst: string;
+    gst: string;
+    delivery: string;
+    paidTotal: string;
+    refunded: string;
+    net: string;
+  };
+  quotes: { accepted: number; declined: number; rate: number | null };
+  dispatch: { shipments: number; withDueDate: number; onTime: number; rate: number | null };
+  byCategory: { category: string; amount: string; share: number }[];
+};
+
+const istToday = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+
+export function Reports() {
+  const today = istToday();
+  const [from, setFrom] = useState(`${today.slice(0, 7)}-01`);
+  const [to, setTo] = useState(today);
+  const q = useQuery({
+    queryKey: ["reports", from, to],
+    queryFn: () => api<Report>(`/admin/reports?from=${from}&to=${to}`),
+    enabled: !!from && !!to,
+  });
+  const r = q.data;
+  return (
+    <>
+      <div className="page-header">
+        <div>
+          <h1 className="t-h2">Reports</h1>
+          <p className="t-body-s muted">Paid orders, quotes and dispatch for the dates you choose (India time).</p>
+        </div>
+        <div className="row">
+          <div className="field">
+            <label htmlFor="rpt-from">From</label>
+            <input id="rpt-from" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="rpt-to">To</label>
+            <input id="rpt-to" type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} />
+          </div>
+          <a className="btn btn-secondary" href={`/api/v1/admin/reports/orders.csv?from=${from}&to=${to}`} download>
+            <Download size={18} aria-hidden="true" /> Paid orders CSV
+          </a>
+        </div>
+      </div>
+      {q.isError ? <div className="alert alert-error">{errText(q.error)}</div> : null}
+      {!r ? (
+        <p className="muted">Loading…</p>
+      ) : (
+        <>
+          <div className="kpis kpis-4">
+            <Kpi
+              label="Paid (incl. GST)"
+              value={lakh(r.revenue.paidTotal)}
+              note={`${r.revenue.paidOrders} orders · ${rupees(r.revenue.refunded)} refunded`}
+            />
+            <Kpi
+              label="Quotes accepted"
+              value={r.quotes.rate === null ? "—" : `${r.quotes.rate}%`}
+              note={`${r.quotes.accepted} of ${r.quotes.accepted + r.quotes.declined} decided`}
+            />
+            <Kpi label="Artwork first-pass approval" value="—" note="Arrives with artwork review (D-05)" />
+            <Kpi
+              label="On-time dispatch"
+              value={r.dispatch.rate === null ? "—" : `${r.dispatch.rate}%`}
+              note={`${r.dispatch.onTime} of ${r.dispatch.withDueDate} shipments with a due date`}
+            />
+          </div>
+
+          <div className="grid-2">
+            <section className="card" aria-labelledby="rev-by-cat">
+              <h2 id="rev-by-cat" className="t-h5">
+                Revenue by product family
+              </h2>
+              {r.byCategory.length ? (
+                <Bars
+                  max={100}
+                  rows={r.byCategory.map((c) => ({ label: c.category, value: c.share, display: `${c.share}%` }))}
+                />
+              ) : (
+                <p className="t-body-s muted">No paid orders in these dates.</p>
+              )}
+              <p className="t-body-xs muted">
+                Share of item value after discounts, before GST and delivery. Cancelled items are left out.
+              </p>
+            </section>
+            <section className="card" aria-labelledby="rev-split">
+              <h2 id="rev-split" className="t-h5">
+                Money in
+              </h2>
+              <dl className="summary">
+                {[
+                  ["Items, after discounts", r.revenue.itemsExclGst],
+                  ["GST", r.revenue.gst],
+                  ["Delivery", r.revenue.delivery],
+                  ["Paid in total", r.revenue.paidTotal],
+                  ["Refunded (paid back in these dates)", r.revenue.refunded],
+                  ["Net", r.revenue.net],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="t-body-m">{label}</dt>
+                    <dd className="t-label-l">{rupees(value)}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="t-body-xs muted">
+                GST shown as charged on orders. How discounts and delivery are taxed is still to be confirmed by the CA
+                (D-28).
+              </p>
+            </section>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ AD-SET-01
+
+type Business = {
+  legalName: string | null;
+  gstin: string | null;
+  registeredAddress: string | null;
+  grievanceOfficer: { name: string; email: string } | null;
+};
+type SettingsData = {
+  business: Business;
+  updatedAt: string | null;
+  signIn: {
+    smsProvider: string | null;
+    smsDecision: string;
+    otpDigits: number;
+    otpValidityMinutes: number;
+    resendSeconds: number;
+    maxAttempts: number;
+    lockMinutes: number;
+  };
+  artwork: { decision: string };
+  notifications: { decision: string; templates: string[] };
+};
+
+export function Settings() {
+  const client = useQueryClient();
+  const q = useQuery({ queryKey: ["settings"], queryFn: () => api<SettingsData>("/admin/settings") });
+  const [form, setForm] = useState({
+    legalName: "",
+    gstin: "",
+    registeredAddress: "",
+    officerName: "",
+    officerEmail: "",
+  });
+  const [saved, setSaved] = useState(false);
+  const b = q.data?.business;
+  useEffect(() => {
+    if (b)
+      setForm({
+        legalName: b.legalName ?? "",
+        gstin: b.gstin ?? "",
+        registeredAddress: b.registeredAddress ?? "",
+        officerName: b.grievanceOfficer?.name ?? "",
+        officerEmail: b.grievanceOfficer?.email ?? "",
+      });
+  }, [b]);
+  const save = useMutation({
+    mutationFn: () =>
+      api<SettingsData>("/admin/settings/business", {
+        method: "PUT",
+        body: {
+          legalName: form.legalName,
+          gstin: form.gstin,
+          registeredAddress: form.registeredAddress,
+          grievanceOfficer:
+            form.officerName.trim() || form.officerEmail.trim()
+              ? { name: form.officerName, email: form.officerEmail }
+              : null,
+        },
+      }),
+    onSuccess: (data) => {
+      client.setQueryData(["settings"], data);
+      setSaved(true);
+    },
+  });
+  const set = (key: keyof typeof form) => (e: { target: { value: string } }) => {
+    setSaved(false);
+    setForm({ ...form, [key]: e.target.value });
+  };
+  const s = q.data?.signIn;
+
+  return (
+    <form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <div className="page-header">
+        <div>
+          <h1 className="t-h2">Settings</h1>
+          <p className="t-body-s muted">Business details, sign-in rules, artwork limits and customer messages.</p>
+        </div>
+        <button type="submit" className="btn btn-primary" disabled={!q.data || save.isPending}>
+          {save.isPending ? "Saving…" : "Save"}
+        </button>
+      </div>
+      {q.isError ? <div className="alert alert-error">{errText(q.error)}</div> : null}
+      {save.isError ? (
+        <div className="alert alert-error" role="alert">
+          {errText(save.error)}
+        </div>
+      ) : null}
+      {saved ? (
+        <div className="alert alert-success" role="status">
+          Saved. Saving asks for your authenticator code and is recorded in the audit log.
+        </div>
+      ) : null}
+
+      <div className="settings-col">
+        <section className="card" aria-labelledby="set-business">
+          <h2 id="set-business" className="t-h5">
+            Business details
+          </h2>
+          <div className="field">
+            <label htmlFor="legal-name">Legal name</label>
+            <input
+              id="legal-name"
+              value={form.legalName}
+              onChange={set("legalName")}
+              placeholder="Not set yet"
+              maxLength={200}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="gstin">GSTIN</label>
+            <input
+              id="gstin"
+              value={form.gstin}
+              onChange={set("gstin")}
+              placeholder="Not set yet"
+              maxLength={15}
+              className="mono"
+              autoCapitalize="characters"
+            />
+            <span className="hint">15 characters. Needed before invoices can be issued.</span>
+          </div>
+          <div className="field">
+            <label htmlFor="reg-address">Registered address</label>
+            <textarea
+              id="reg-address"
+              value={form.registeredAddress}
+              onChange={set("registeredAddress")}
+              placeholder="Not set yet"
+              maxLength={500}
+            />
+          </div>
+          <fieldset className="field">
+            <legend className="label">Grievance officer</legend>
+            <div className="grid-2">
+              <input
+                aria-label="Grievance officer name"
+                value={form.officerName}
+                onChange={set("officerName")}
+                placeholder="Name"
+              />
+              <input
+                aria-label="Grievance officer email"
+                type="email"
+                value={form.officerEmail}
+                onChange={set("officerEmail")}
+                placeholder="Email"
+              />
+            </div>
+          </fieldset>
+          {q.data?.updatedAt ? <p className="t-body-xs muted">Last saved {dateTimeText(q.data.updatedAt)}</p> : null}
+        </section>
+
+        <section className="card" aria-labelledby="set-signin">
+          <h2 id="set-signin" className="t-h5">
+            Customer sign-in (mobile + OTP)
+          </h2>
+          <dl className="summary">
+            <div>
+              <dt className="t-body-m">SMS provider</dt>
+              <dd className="t-label-l">{s?.smsProvider ?? `Not chosen yet (${s?.smsDecision ?? "D-25"})`}</dd>
+            </div>
+            <div>
+              <dt className="t-body-m">DLT sender ID & OTP template</dt>
+              <dd className="t-label-l">Registered with the SMS provider</dd>
+            </div>
+            <div>
+              <dt className="t-body-m">Code</dt>
+              <dd className="t-label-l">{s ? `${s.otpDigits} digits · valid ${s.otpValidityMinutes} minutes` : "—"}</dd>
+            </div>
+            <div>
+              <dt className="t-body-m">Resend and wrong codes</dt>
+              <dd className="t-label-l">
+                {s ? `${s.resendSeconds} s wait · ${s.maxAttempts} tries · ${s.lockMinutes} min lock` : "—"}
+              </dd>
+            </div>
+          </dl>
+          <p className="t-body-xs muted">
+            These rules are set in the API. Live sign-in stays closed until an SMS provider is chosen and its DLT
+            registration is done (TRAI rules for SMS in India).
+          </p>
+        </section>
+
+        <section className="card" aria-labelledby="set-artwork">
+          <h2 id="set-artwork" className="t-h5">
+            Artwork uploads
+          </h2>
+          <p className="t-body-s muted">
+            File size, accepted types and how long files are kept are set once file storage and virus scanning are
+            chosen ({q.data?.artwork.decision ?? "D-05"}, D-29).
+          </p>
+        </section>
+
+        <section className="card" aria-labelledby="set-templates">
+          <h2 id="set-templates" className="t-h5">
+            Notification templates
+          </h2>
+          <ul className="list-rows">
+            {q.data?.notifications.templates.map((t) => (
+              <li key={t}>
+                <span className="t-body-m">{t}</span>
+                <span className="badge badge-info">Waits on {q.data?.notifications.decision}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="t-body-xs muted">Wording is edited here once the SMS and email providers are chosen.</p>
+        </section>
+      </div>
+    </form>
+  );
+}

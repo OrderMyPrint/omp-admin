@@ -53,7 +53,7 @@ export const NAV: NavGroup[] = [
     title: "Operations",
     items: [
       { label: "Artwork review", path: "/artwork", icon: Image, permission: "artwork.read", ready: false },
-      { label: "Order map", path: "/order-map", icon: MapPin, permission: "orders.read", ready: false },
+      { label: "Order map", path: "/order-map", icon: MapPin, permission: "orders.read", ready: true },
       { label: "Production", path: "/production", icon: Printer, permission: "production.read", ready: true },
       { label: "Quality control", path: "/qc", icon: ClipboardCheck, permission: "production.read", ready: true },
       { label: "Shipments", path: "/shipments", icon: Truck, permission: "shipments.read", ready: true },
@@ -69,13 +69,13 @@ export const NAV: NavGroup[] = [
   },
   {
     title: "Insights",
-    items: [{ label: "Reports", path: "/reports", icon: BarChart3, permission: "reports.read", ready: false }],
+    items: [{ label: "Reports", path: "/reports", icon: BarChart3, permission: "reports.read", ready: true }],
   },
   {
     title: "Admin",
     items: [
       { label: "Staff & roles", path: "/staff", icon: Shield, permission: "staff.read", ready: true },
-      { label: "Settings", path: "/settings", icon: Settings, permission: "settings.write", ready: false },
+      { label: "Settings", path: "/settings", icon: Settings, permission: "settings.write", ready: true },
       { label: "Audit log", path: "/audit", icon: FileText, permission: "audit.read", ready: true },
     ],
   },
