@@ -540,6 +540,80 @@ function LinkList({ links, onChange }: { links: Json[]; onChange: (l: Json[]) =>
   );
 }
 
+/** Header menu (one row): links plus one automatic Categories dropdown. */
+function MainMenuEditor({ items, onChange }: { items: Json[]; onChange: (i: Json[]) => void }) {
+  const set = (i: number, patch: Json) => onChange(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const hasCategories = items.some((i) => i.kind === "categories");
+  return (
+    <>
+      {items.map((item, i) => (
+        <div key={i} className="row">
+          <input aria-label="Label" value={item.label} onChange={(e) => set(i, { label: e.target.value })} />
+          <span className="mono">
+            {item.kind === "categories"
+              ? "dropdown: each category and its products (automatic)"
+              : item.link.kind === "path"
+                ? item.link.path
+                : item.link.kind === "url"
+                  ? item.link.url
+                  : item.link.kind === "page"
+                    ? `page: ${item.link.key}`
+                    : `${item.link.kind}: ${item.link.slug}`}
+          </span>
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={item.mobile !== false}
+              onChange={(e) => set(i, { mobile: e.target.checked })}
+            />
+            Phone
+          </label>
+          <button
+            type="button"
+            className="link"
+            disabled={i === 0}
+            onClick={() => onChange(items.map((x, j) => (j === i - 1 ? items[i] : j === i ? items[i - 1] : x)))}
+          >
+            Up
+          </button>
+          <button type="button" className="link" onClick={() => onChange(items.filter((_, j) => j !== i))}>
+            Remove
+          </button>
+        </div>
+      ))}
+      <div className="row">
+        <button
+          type="button"
+          className="link"
+          disabled={items.length >= 8}
+          onClick={() => {
+            const label = prompt("Menu label");
+            const path = label && prompt("Address on this site, e.g. /about or /products/stickers");
+            if (label && path)
+              onChange([...items, { kind: "link", label, link: { kind: "path", path }, newTab: false, mobile: true }]);
+          }}
+        >
+          + Add link
+        </button>
+        {!hasCategories ? (
+          <button
+            type="button"
+            className="link"
+            disabled={items.length >= 8}
+            onClick={() => onChange([...items, { kind: "categories", label: "Categories", mobile: true }])}
+          >
+            + Add Categories dropdown
+          </button>
+        ) : null}
+      </div>
+      <p className="muted t-body-s">
+        Up to 8 items. The Categories dropdown lists every category in the header order with its visible products — it
+        updates by itself when the catalogue changes.
+      </p>
+    </>
+  );
+}
+
 function Navigation() {
   const { can } = useSession();
   const client = useQueryClient();
@@ -567,14 +641,14 @@ function Navigation() {
     }
   };
 
-  if (!drafts.utility) return <p className="muted">Loading…</p>;
+  if (!drafts.main) return <p className="muted">Loading…</p>;
   return (
     <>
       <div className="card">
-        <h2 className="t-h5">Header · utility bar</h2>
-        <LinkList
-          links={drafts.utility.links}
-          onChange={(links) => setDrafts({ ...drafts, utility: { ...drafts.utility, links } })}
+        <h2 className="t-h5">Header menu</h2>
+        <MainMenuEditor
+          items={drafts.main.items}
+          onChange={(items) => setDrafts({ ...drafts, main: { ...drafts.main, items } })}
         />
       </div>
       {drafts.footer ? (
