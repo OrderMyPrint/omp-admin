@@ -1060,3 +1060,8 @@ a.kpi:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* AD-ACC-01 · Your account */
+.account-card {
+  max-width: 520px;
+}

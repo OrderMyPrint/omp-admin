@@ -4,7 +4,8 @@ import { Shell } from "./components/Shell";
 import { ALL_ITEMS } from "./lib/nav";
 import { useSession } from "./lib/session";
 import { AuditLog } from "./pages/AuditLog";
-import { AcceptInvite, SignIn } from "./pages/Auth";
+import { Account } from "./pages/Account";
+import { AcceptInvite, ForgotPassword, SignIn } from "./pages/Auth";
 import { Catalogue } from "./pages/Catalogue";
 import { Coupons } from "./pages/Coupons";
 import { Customers } from "./pages/Customers";
@@ -68,6 +69,7 @@ export function App() {
     <Routes>
       <Route path="/sign-in" element={<SignIn />} />
       <Route path="/accept-invite" element={<AcceptInvite />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route
         path="/website/editor/:id"
         element={
@@ -97,6 +99,7 @@ export function App() {
             }
           />
         ))}
+        <Route path="account" element={<Account />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

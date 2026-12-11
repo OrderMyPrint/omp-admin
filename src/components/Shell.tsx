@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { LogOut } from "lucide-react";
-import { NavLink, Outlet, useNavigate } from "react-router";
+import { KeyRound, LogOut } from "lucide-react";
+import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { api } from "../lib/api";
 import { NAV } from "../lib/nav";
 import { useSession } from "../lib/session";
@@ -59,6 +59,9 @@ export function Shell() {
               <p className="t-label-m">{me.name}</p>
               <p className="t-body-xs muted">{me.role?.name ?? "No role"}</p>
             </div>
+            <Link to="/account" className="btn btn-ghost">
+              <KeyRound size={18} aria-hidden="true" /> Your account
+            </Link>
             <button type="button" className="btn btn-ghost" onClick={signOut}>
               <LogOut size={18} aria-hidden="true" /> Sign out
             </button>

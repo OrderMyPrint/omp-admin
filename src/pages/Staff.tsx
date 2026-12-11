@@ -72,6 +72,28 @@ function StaffTab() {
   const roles = useQuery({ queryKey: ["roles"], queryFn: () => api<Role[]>("/admin/roles") });
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const manage = can("staff.manage");
+  const isOwner = me?.role?.key === "owner";
+  const [resetLink, setResetLink] = useState<{ name: string; url: string; expiresAt: string } | null>(null);
+
+  const resetPassword = async (s: StaffMember) => {
+    if (
+      !confirm(
+        `Reset ${s.name}’s password? They are signed out everywhere and can’t sign in until they open the one-time link you’ll get, choose a new password and set up their authenticator again.`,
+      )
+    )
+      return;
+    setNotice(null);
+    setResetLink(null);
+    try {
+      const res = await api<{ resetUrl: string; expiresAt: string }>(`/admin/staff/${s.id}/reset-password`, {
+        method: "POST",
+      });
+      setResetLink({ name: s.name, url: res.resetUrl, expiresAt: res.expiresAt });
+      void client.invalidateQueries({ queryKey: ["staff"] });
+    } catch (e) {
+      setNotice({ tone: "error", text: errText(e) });
+    }
+  };
 
   const act = useMutation({
     mutationFn: ({ path, method, body }: { path: string; method: string; body?: unknown }) =>
@@ -87,6 +109,30 @@ function StaffTab() {
     <>
       {manage ? <InviteForm roles={roles.data ?? []} /> : null}
       {notice ? <p className={`alert alert-${notice.tone}`}>{notice.text}</p> : null}
+      {resetLink ? (
+        <div className="alert alert-success">
+          <p>
+            {resetLink.name}’s password is reset. Send them this one-time link yourself (it expires{" "}
+            {new Date(resetLink.expiresAt).toLocaleDateString("en-IN")}):
+          </p>
+          <div className="row">
+            <input
+              readOnly
+              value={resetLink.url}
+              aria-label="Password reset link"
+              style={{ flex: 1, minHeight: 36 }}
+              onFocus={(e) => e.target.select()}
+            />
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => navigator.clipboard.writeText(resetLink.url)}
+            >
+              Copy
+            </button>
+          </div>
+        </div>
+      ) : null}
       {staff.error ? <p className="alert alert-error">{errText(staff.error)}</p> : null}
       <table className="table">
         <thead>
@@ -145,6 +191,11 @@ function StaffTab() {
                       <span className="muted">You</span>
                     ) : (
                       <div className="row">
+                        {s.status !== "DEACTIVATED" && (isOwner || s.role?.key !== "owner") ? (
+                          <button type="button" className="link" onClick={() => void resetPassword(s)}>
+                            Reset password
+                          </button>
+                        ) : null}
                         {s.twoFactor ? (
                           <button
                             type="button"
