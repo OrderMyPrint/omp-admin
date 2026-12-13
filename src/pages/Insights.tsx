@@ -650,7 +650,100 @@ type SettingsData = {
   };
   artwork: { decision: string };
   notifications: { decision: string; templates: string[] };
+  email?: EmailStatus;
 };
+
+type EmailStatus = {
+  provider: "resend" | "console" | null;
+  ready: boolean;
+  domain: string | null;
+  problem: string | null;
+  senders: { noreply: string; support: string; sales: string } | null;
+  inboxes: { support: string; sales: string } | null;
+  templates: { tag: string; name: string; from: "noreply" | "support" | "sales"; to: string }[];
+};
+
+/** Email (D-07): Resend status, the addresses in use, what is sent, and a test button. */
+function EmailCard({ email }: { email?: EmailStatus }) {
+  const test = useMutation({
+    mutationFn: () => api<{ sentTo: string }>("/admin/settings/email/test", { method: "POST" }),
+  });
+  return (
+    <section className="card" aria-labelledby="set-email">
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+        <h2 id="set-email" className="t-h5">
+          Email
+        </h2>
+        {email ? (
+          <span className={`badge ${email.ready ? "badge-success" : "badge-warning"}`}>
+            {email.ready ? (email.provider === "console" ? "Development" : "Sending with Resend") : "Not sending"}
+          </span>
+        ) : null}
+      </div>
+      {!email ? (
+        <p className="t-body-s muted">Loading…</p>
+      ) : (
+        <>
+          {email.problem ? <p className="alert alert-warning">{email.problem}.</p> : null}
+          <dl className="summary">
+            <div>
+              <dt className="t-body-m">Domain</dt>
+              <dd className="t-label-l">{email.domain ?? "—"}</dd>
+            </div>
+            <div>
+              <dt className="t-body-m">Senders</dt>
+              <dd className="t-label-l">
+                {email.senders ? (
+                  <>
+                    {email.senders.noreply}
+                    <br />
+                    {email.senders.support}
+                    <br />
+                    {email.senders.sales}
+                  </>
+                ) : (
+                  "—"
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="t-body-m">Team inboxes</dt>
+              <dd className="t-label-l">
+                {email.inboxes ? `Messages → ${email.inboxes.support} · Quotations → ${email.inboxes.sales}` : "—"}
+              </dd>
+            </div>
+          </dl>
+          <ul className="list-rows">
+            {email.templates.map((t) => (
+              <li key={t.tag}>
+                <span className="t-body-m">{t.name}</span>
+                <span className="t-body-xs muted">
+                  {t.from}@ → {t.to}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {test.isError ? <p className="alert alert-error">{errText(test.error)}</p> : null}
+          {test.data ? (
+            <p className="alert alert-success" role="status">
+              Test email sent to {test.data.sentTo}. Check the inbox (and spam).
+            </p>
+          ) : null}
+          <div className="row">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={!email.ready || test.isPending}
+              onClick={() => test.mutate()}
+            >
+              {test.isPending ? "Sending…" : "Send me a test email"}
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
 
 export function Settings() {
   const client = useQueryClient();
@@ -710,7 +803,9 @@ export function Settings() {
       <div className="page-header">
         <div>
           <h1 className="t-h2">Settings</h1>
-          <p className="t-body-s muted">Business details, sign-in rules, artwork limits and customer messages.</p>
+          <p className="t-body-s muted">
+            Business details, sign-in rules, artwork limits, email and customer messages.
+          </p>
         </div>
         <button type="submit" className="btn btn-primary" disabled={!q.data || save.isPending}>
           {save.isPending ? "Saving…" : "Save"}
@@ -827,9 +922,11 @@ export function Settings() {
           </p>
         </section>
 
+        <EmailCard email={q.data?.email} />
+
         <section className="card" aria-labelledby="set-templates">
           <h2 id="set-templates" className="t-h5">
-            Notification templates
+            SMS notifications
           </h2>
           <ul className="list-rows">
             {q.data?.notifications.templates.map((t) => (
@@ -839,7 +936,7 @@ export function Settings() {
               </li>
             ))}
           </ul>
-          <p className="t-body-xs muted">Wording is edited here once the SMS and email providers are chosen.</p>
+          <p className="t-body-xs muted">Sent by SMS once an SMS provider is chosen.</p>
         </section>
       </div>
     </form>

@@ -329,6 +329,12 @@ button {
   color: var(--omp-color-text-primary);
 }
 
+.alert-warning {
+  border-color: var(--omp-color-status-warning-fg);
+  background: var(--omp-color-status-warning-bg);
+  color: var(--omp-color-text-primary);
+}
+
 .alert-success {
   border-color: var(--omp-color-status-success-fg);
   background: var(--omp-color-status-success-bg);

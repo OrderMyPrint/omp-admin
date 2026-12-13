@@ -357,9 +357,13 @@ function QuoteEditor({ id, onBack }: { id: string; onBack: () => void }) {
     },
   });
   const send = useMutation({
-    mutationFn: () => api<Quote>(`/admin/quotes/${id}/send`, { method: "POST" }),
+    mutationFn: () => api<Quote & { emailedTo?: string | null }>(`/admin/quotes/${id}/send`, { method: "POST" }),
     onSuccess: (data) => {
-      apply(`Revision ${data.revision} recorded as sent.`)(data);
+      apply(
+        data.emailedTo
+          ? `Revision ${data.revision} emailed to ${data.emailedTo} from sales@.`
+          : `Revision ${data.revision} recorded as sent. It wasn’t emailed — share it with the customer yourself.`,
+      )(data);
       setConfirmSend(false);
     },
   });
@@ -714,8 +718,9 @@ function QuoteEditor({ id, onBack }: { id: string; onBack: () => void }) {
               afterwards.
             </p>
             <p className="alert alert-info">
-              The quotation isn’t emailed automatically yet — share it with the customer yourself. Automatic sending
-              arrives with an email / SMS provider (D-25).
+              {q.contact.email
+                ? `The quotation is emailed to ${q.contact.email} from sales@, and their reply comes back to the sales inbox.`
+                : "There’s no email for this customer, so share the quotation with them yourself."}
             </p>
             {send.error ? <p className="alert alert-error">{errText(send.error)}</p> : null}
             <div className="row" style={{ justifyContent: "flex-end" }}>
@@ -723,7 +728,7 @@ function QuoteEditor({ id, onBack }: { id: string; onBack: () => void }) {
                 Cancel
               </button>
               <button type="button" className="btn btn-primary" disabled={send.isPending} onClick={() => send.mutate()}>
-                Record as sent
+                {q.contact.email ? "Send quotation" : "Record as sent"}
               </button>
             </div>
           </div>

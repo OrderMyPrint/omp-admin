@@ -73,7 +73,13 @@ function StaffTab() {
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const manage = can("staff.manage");
   const isOwner = me?.role?.key === "owner";
-  const [resetLink, setResetLink] = useState<{ name: string; url: string; expiresAt: string } | null>(null);
+  const [resetLink, setResetLink] = useState<{
+    name: string;
+    email: string;
+    url: string;
+    expiresAt: string;
+    emailed: boolean;
+  } | null>(null);
 
   const resetPassword = async (s: StaffMember) => {
     if (
@@ -85,10 +91,17 @@ function StaffTab() {
     setNotice(null);
     setResetLink(null);
     try {
-      const res = await api<{ resetUrl: string; expiresAt: string }>(`/admin/staff/${s.id}/reset-password`, {
-        method: "POST",
+      const res = await api<{ resetUrl: string; expiresAt: string; emailed?: boolean }>(
+        `/admin/staff/${s.id}/reset-password`,
+        { method: "POST" },
+      );
+      setResetLink({
+        name: s.name,
+        email: s.email,
+        url: res.resetUrl,
+        expiresAt: res.expiresAt,
+        emailed: Boolean(res.emailed),
       });
-      setResetLink({ name: s.name, url: res.resetUrl, expiresAt: res.expiresAt });
       void client.invalidateQueries({ queryKey: ["staff"] });
     } catch (e) {
       setNotice({ tone: "error", text: errText(e) });
@@ -112,8 +125,11 @@ function StaffTab() {
       {resetLink ? (
         <div className="alert alert-success">
           <p>
-            {resetLink.name}’s password is reset. Send them this one-time link yourself (it expires{" "}
-            {new Date(resetLink.expiresAt).toLocaleDateString("en-IN")}):
+            {resetLink.name}’s password is reset.{" "}
+            {resetLink.emailed
+              ? `We’ve emailed the one-time link to ${resetLink.email}. If it doesn’t arrive, send them this link yourself`
+              : "Send them this one-time link yourself"}{" "}
+            (it expires {new Date(resetLink.expiresAt).toLocaleDateString("en-IN")}):
           </p>
           <div className="row">
             <input
@@ -261,7 +277,7 @@ function InviteForm({ roles }: { roles: Role[] }) {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [roleId, setRoleId] = useState("");
-  const [link, setLink] = useState<{ url: string; expiresAt: string } | null>(null);
+  const [link, setLink] = useState<{ url: string; expiresAt: string; email: string; emailed: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -272,11 +288,11 @@ function InviteForm({ roles }: { roles: Role[] }) {
     event.preventDefault();
     setError(null);
     try {
-      const res = await api<{ inviteUrl: string; expiresAt: string }>("/admin/staff/invitations", {
+      const res = await api<{ inviteUrl: string; expiresAt: string; emailed?: boolean }>("/admin/staff/invitations", {
         method: "POST",
         body: { email, name, roleId },
       });
-      setLink({ url: res.inviteUrl, expiresAt: res.expiresAt });
+      setLink({ url: res.inviteUrl, expiresAt: res.expiresAt, email, emailed: Boolean(res.emailed) });
       setEmail("");
       setName("");
       void client.invalidateQueries({ queryKey: ["staff"] });
@@ -312,8 +328,11 @@ function InviteForm({ roles }: { roles: Role[] }) {
       {link ? (
         <div className="alert alert-success">
           <p>
-            Invitation created. Send this one-time link to them yourself (it expires{" "}
-            {new Date(link.expiresAt).toLocaleDateString("en-IN")}):
+            Invitation created.{" "}
+            {link.emailed
+              ? `We’ve emailed it to ${link.email}. If it doesn’t arrive, send them this one-time link yourself`
+              : "Send this one-time link to them yourself"}{" "}
+            (it expires {new Date(link.expiresAt).toLocaleDateString("en-IN")}):
           </p>
           <div className="row">
             <input
