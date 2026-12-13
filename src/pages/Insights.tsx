@@ -663,6 +663,247 @@ type EmailStatus = {
   templates: { tag: string; name: string; from: "noreply" | "support" | "sales"; to: string }[];
 };
 
+type LaunchSettings = {
+  comingSoon: boolean;
+  launchAt: string;
+  autoLive: boolean;
+  headline: string;
+  message: string;
+  previewKey: string | null;
+  live: boolean;
+  updatedAt: string | null;
+};
+
+const STOREFRONT_URL: string =
+  import.meta.env.VITE_STOREFRONT_URL ??
+  (import.meta.env.DEV ? "http://localhost:3100" : "https://omp-storefront.vercel.app");
+
+/** ISO time → the value a datetime-local field shows, in India time. */
+function toIstInput(iso: string) {
+  const d = new Date(new Date(iso).getTime() + 330 * 60_000);
+  return d.toISOString().slice(0, 16);
+}
+
+/** datetime-local value (India time) → ISO with +05:30. */
+const fromIstInput = (value: string) => `${value}:00+05:30`;
+
+const istText = (iso: string) =>
+  new Date(iso).toLocaleString("en-IN", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "Asia/Kolkata",
+  });
+
+/** AD-SET-LAUNCH · Coming-soon page until launch: go live now, move the launch time, preview link. */
+function LaunchCard() {
+  const client = useQueryClient();
+  const q = useQuery({ queryKey: ["launch"], queryFn: () => api<LaunchSettings>("/admin/settings/launch") });
+  const [form, setForm] = useState({ comingSoon: true, launchAt: "", autoLive: true, headline: "", message: "" });
+  const [notice, setNotice] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const d = q.data;
+  useEffect(() => {
+    if (d)
+      setForm({
+        comingSoon: d.comingSoon,
+        launchAt: toIstInput(d.launchAt),
+        autoLive: d.autoLive,
+        headline: d.headline,
+        message: d.message,
+      });
+  }, [d]);
+
+  const save = useMutation({
+    mutationFn: (body: typeof form) =>
+      api<LaunchSettings>("/admin/settings/launch", {
+        method: "PUT",
+        body: { ...body, launchAt: fromIstInput(body.launchAt) },
+      }),
+    onMutate: () => setNotice(null),
+    onSuccess: (data, body) => {
+      client.setQueryData(["launch"], data);
+      setNotice(
+        data.live
+          ? "Saved. The site is live for everyone."
+          : body.comingSoon
+            ? `Saved. Visitors see the coming-soon page until ${istText(data.launchAt)}.`
+            : "Saved.",
+      );
+    },
+  });
+  const rotate = useMutation({
+    mutationFn: () => api<LaunchSettings>("/admin/settings/launch/preview-key", { method: "POST" }),
+    onMutate: () => setNotice(null),
+    onSuccess: (data) => {
+      client.setQueryData(["launch"], data);
+      setNotice("New preview link made. The old one no longer works.");
+    },
+  });
+
+  const shift = (days: number) => {
+    if (!form.launchAt) return;
+    const next = new Date(Date.parse(fromIstInput(form.launchAt)) + days * 86_400_000).toISOString();
+    setNotice(null);
+    setForm({ ...form, launchAt: toIstInput(next) });
+  };
+  const previewUrl = d?.previewKey ? `${STOREFRONT_URL}/?preview=${encodeURIComponent(d.previewKey)}` : "";
+  const busy = save.isPending || !d;
+
+  return (
+    <section className="card" aria-labelledby="set-launch">
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+        <h2 id="set-launch" className="t-h5">
+          Launch
+        </h2>
+        {d ? (
+          <span className={`badge ${d.live ? "badge-success" : "badge-warning"}`}>
+            {d.live ? "Live" : "Coming soon"}
+          </span>
+        ) : null}
+      </div>
+      {q.isError ? <p className="alert alert-error">{errText(q.error)}</p> : null}
+      {d ? (
+        <p className="t-body-s muted">
+          {d.live
+            ? "Everyone sees the full site."
+            : `Visitors see the coming-soon page with a countdown to ${istText(d.launchAt)}.${
+                d.autoLive ? " The site opens by itself then." : " It stays closed until you go live."
+              }`}
+        </p>
+      ) : null}
+
+      <div className="field">
+        <label htmlFor="launch-at">Launch date and time (India time)</label>
+        <input
+          id="launch-at"
+          type="datetime-local"
+          value={form.launchAt}
+          onChange={(e) => {
+            setNotice(null);
+            setForm({ ...form, launchAt: e.target.value });
+          }}
+        />
+        <div className="row">
+          <button type="button" className="btn btn-ghost" onClick={() => shift(1)} disabled={busy}>
+            +1 day
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => shift(7)} disabled={busy}>
+            +1 week
+          </button>
+        </div>
+      </div>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={form.comingSoon}
+          onChange={(e) => setForm({ ...form, comingSoon: e.target.checked })}
+        />
+        <span>Show the coming-soon page to visitors</span>
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={form.autoLive}
+          disabled={!form.comingSoon}
+          onChange={(e) => setForm({ ...form, autoLive: e.target.checked })}
+        />
+        <span>Open the site automatically when the countdown ends</span>
+      </label>
+      <div className="field">
+        <label htmlFor="launch-headline">Headline</label>
+        <input
+          id="launch-headline"
+          value={form.headline}
+          maxLength={120}
+          onChange={(e) => setForm({ ...form, headline: e.target.value })}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="launch-message">Message</label>
+        <textarea
+          id="launch-message"
+          value={form.message}
+          maxLength={400}
+          onChange={(e) => setForm({ ...form, message: e.target.value })}
+        />
+      </div>
+
+      {save.isError ? <p className="alert alert-error">{errText(save.error)}</p> : null}
+      {rotate.isError ? <p className="alert alert-error">{errText(rotate.error)}</p> : null}
+      {notice ? (
+        <p className="alert alert-success" role="status">
+          {notice}
+        </p>
+      ) : null}
+      <div className="row">
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => save.mutate(form)}>
+          {save.isPending ? "Saving…" : "Save launch settings"}
+        </button>
+        {d && !d.live ? (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={busy}
+            onClick={() => {
+              if (confirm("Make the site live for everyone now? The coming-soon page goes away straight away."))
+                save.mutate({ ...form, comingSoon: false });
+            }}
+          >
+            Go live now
+          </button>
+        ) : null}
+      </div>
+      <p className="t-body-xs muted">Saving asks for your authenticator code and is recorded in the audit log.</p>
+
+      <fieldset className="field">
+        <legend className="label">Staff preview link</legend>
+        <span className="hint">
+          Opens the full site on this browser while visitors still see the coming-soon page. Share it only with your
+          team.
+        </span>
+        <div className="row">
+          <input readOnly aria-label="Staff preview link" value={previewUrl} className="mono" style={{ flex: 1 }} />
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={!previewUrl}
+            onClick={() => {
+              void navigator.clipboard.writeText(previewUrl);
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 2000);
+            }}
+          >
+            {copied ? "Copied" : "Copy"}
+          </button>
+          <a
+            className="btn btn-ghost"
+            href={previewUrl || undefined}
+            target="_blank"
+            rel="noreferrer"
+            aria-disabled={!previewUrl}
+          >
+            Open
+          </a>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={rotate.isPending || !d}
+            onClick={() => {
+              if (confirm("Make a new preview link? Anyone using the old one sees the coming-soon page again."))
+                rotate.mutate();
+            }}
+          >
+            New link
+          </button>
+        </div>
+      </fieldset>
+    </section>
+  );
+}
+
 /** Email (D-07): Resend status, the addresses in use, what is sent, and a test button. */
 function EmailCard({ email }: { email?: EmailStatus }) {
   const test = useMutation({
@@ -804,7 +1045,7 @@ export function Settings() {
         <div>
           <h1 className="t-h2">Settings</h1>
           <p className="t-body-s muted">
-            Business details, sign-in rules, artwork limits, email and customer messages.
+            Launch, business details, sign-in rules, artwork limits, email and customer messages.
           </p>
         </div>
         <button type="submit" className="btn btn-primary" disabled={!q.data || save.isPending}>
@@ -824,6 +1065,8 @@ export function Settings() {
       ) : null}
 
       <div className="settings-col">
+        <LaunchCard />
+
         <section className="card" aria-labelledby="set-business">
           <h2 id="set-business" className="t-h5">
             Business details
