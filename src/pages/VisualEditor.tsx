@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { STOREFRONT_URL } from "../lib/storefront";
 import {
   ArrowLeft,
   Eye,
@@ -29,9 +30,7 @@ type Panel = "section" | "add" | "navigator";
 const DEVICE_WIDTH: Record<Device, number> = { desktop: 1440, tablet: 834, mobile: 390 };
 
 /** Storefront that renders the canvas (its /editor-preview route accepts this admin's origin). */
-const STOREFRONT: string =
-  import.meta.env.VITE_STOREFRONT_URL ??
-  (import.meta.env.DEV ? "http://localhost:3100" : "https://omp-storefront.vercel.app");
+const STOREFRONT = STOREFRONT_URL;
 const STOREFRONT_ORIGIN = new URL(STOREFRONT).origin;
 
 const uid = (type: string) => `${type}-${Math.random().toString(36).slice(2, 8)}`;

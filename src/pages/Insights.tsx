@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { STOREFRONT_URL } from "../lib/storefront";
 import { Download, MapPin } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
@@ -673,10 +674,6 @@ type LaunchSettings = {
   live: boolean;
   updatedAt: string | null;
 };
-
-const STOREFRONT_URL: string =
-  import.meta.env.VITE_STOREFRONT_URL ??
-  (import.meta.env.DEV ? "http://localhost:3100" : "https://omp-storefront.vercel.app");
 
 /** ISO time → the value a datetime-local field shows, in India time. */
 function toIstInput(iso: string) {
