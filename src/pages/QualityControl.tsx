@@ -63,7 +63,7 @@ export function QualityControl() {
       {!jobs.length && queue.data ? (
         <p className="empty">No jobs are waiting for a quality check.</p>
       ) : (
-        <div className="layout-split" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.6fr)" }}>
+        <div className="layout-split layout-split-detail">
           <ul className="pick-list">
             {jobs.map((j) => (
               <li key={j.id}>

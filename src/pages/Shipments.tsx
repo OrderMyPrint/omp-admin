@@ -71,97 +71,102 @@ export function Shipments() {
       <section className="card stack">
         <h2 className="t-h5">Ready to pack ({ready.data?.length ?? 0})</h2>
         {ready.data?.length ? (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Order</th>
-                <th>Passed quality control, not shipped</th>
-                <th>Deliver to</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {ready.data.map((o) => (
-                <tr key={o.id}>
-                  <td>
-                    <a className="link" href={`/orders?order=${o.id}`}>
-                      {o.number}
-                    </a>
-                    <div className="t-body-xs muted">{o.customer}</div>
-                  </td>
-                  <td>
-                    {o.items
-                      .filter((i) => i.available > 0)
-                      .map((i) => (
-                        <div key={i.orderItemId}>
-                          {i.available.toLocaleString("en-IN")} × {i.product}
-                          {i.shipped ? (
-                            <span className="muted"> ({i.shipped.toLocaleString("en-IN")} already packed)</span>
-                          ) : null}
-                        </div>
-                      ))}
-                    {o.items.some((i) => !i.done) ? (
-                      <div className="t-body-xs muted">Other items are still in production.</div>
-                    ) : null}
-                  </td>
-                  <td className="t-body-s">{addressText(o.shippingAddress)}</td>
-                  <td className="num">
-                    {o.onHold ? (
-                      <span className="badge badge-warning">On hold</span>
-                    ) : canWrite ? (
-                      <button type="button" className="btn btn-primary btn-sm" onClick={() => setCreating(o)}>
-                        <Plus size={16} aria-hidden="true" /> Create shipment
-                      </button>
-                    ) : null}
-                  </td>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Passed quality control, not shipped</th>
+                  <th>Deliver to</th>
+                  <th />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {ready.data.map((o) => (
+                  <tr key={o.id}>
+                    <td>
+                      <a className="link" href={`/orders?order=${o.id}`}>
+                        {o.number}
+                      </a>
+                      <div className="t-body-xs muted">{o.customer}</div>
+                    </td>
+                    <td>
+                      {o.items
+                        .filter((i) => i.available > 0)
+                        .map((i) => (
+                          <div key={i.orderItemId}>
+                            {i.available.toLocaleString("en-IN")} × {i.product}
+                            {i.shipped ? (
+                              <span className="muted"> ({i.shipped.toLocaleString("en-IN")} already packed)</span>
+                            ) : null}
+                          </div>
+                        ))}
+                      {o.items.some((i) => !i.done) ? (
+                        <div className="t-body-xs muted">Other items are still in production.</div>
+                      ) : null}
+                    </td>
+                    <td className="t-body-s">{addressText(o.shippingAddress)}</td>
+                    <td className="num">
+                      {o.onHold ? (
+                        <span className="badge badge-warning">On hold</span>
+                      ) : canWrite ? (
+                        <button type="button" className="btn btn-primary btn-sm" onClick={() => setCreating(o)}>
+                          <Plus size={16} aria-hidden="true" /> Create shipment
+                        </button>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <p className="t-body-s muted">Nothing to pack. Items appear here once they pass quality control.</p>
         )}
       </section>
 
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Shipment</th>
-            <th>Order / items</th>
-            <th>Courier</th>
-            <th>AWB</th>
-            <th>Status</th>
-            <th>Dispatched</th>
-          </tr>
-        </thead>
-        <tbody>
-          {shipments.map((s) => (
-            <tr key={s.id}>
-              <td>
-                <button type="button" className="link" onClick={() => setOpen(s.id)}>
-                  <strong>{s.number}</strong>
-                </button>
-              </td>
-              <td>
-                {s.order.number} · {s.items.map((i) => `${i.quantity.toLocaleString("en-IN")} ${i.product}`).join(", ")}
-              </td>
-              <td>{s.carrier ?? "—"}</td>
-              <td className="mono">{s.awb ?? "—"}</td>
-              <td>
-                <span className={BADGE[s.status][0]}>{BADGE[s.status][1]}</span>
-              </td>
-              <td>{dateText(s.dispatchedAt)}</td>
-            </tr>
-          ))}
-          {list.data && !shipments.length ? (
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
             <tr>
-              <td colSpan={6} className="muted">
-                No shipments yet.
-              </td>
+              <th>Shipment</th>
+              <th>Order / items</th>
+              <th>Courier</th>
+              <th>AWB</th>
+              <th>Status</th>
+              <th>Dispatched</th>
             </tr>
-          ) : null}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {shipments.map((s) => (
+              <tr key={s.id}>
+                <td>
+                  <button type="button" className="link" onClick={() => setOpen(s.id)}>
+                    <strong>{s.number}</strong>
+                  </button>
+                </td>
+                <td>
+                  {s.order.number} ·{" "}
+                  {s.items.map((i) => `${i.quantity.toLocaleString("en-IN")} ${i.product}`).join(", ")}
+                </td>
+                <td>{s.carrier ?? "—"}</td>
+                <td className="mono">{s.awb ?? "—"}</td>
+                <td>
+                  <span className={BADGE[s.status][0]}>{BADGE[s.status][1]}</span>
+                </td>
+                <td>{dateText(s.dispatchedAt)}</td>
+              </tr>
+            ))}
+            {list.data && !shipments.length ? (
+              <tr>
+                <td colSpan={6} className="muted">
+                  No shipments yet.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
 
       {creating ? (
         <CreateShipment
@@ -275,32 +280,34 @@ function CreateShipment({
         }}
       >
         <p className="t-body-s">Deliver to: {addressText(order.shippingAddress)}</p>
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Item</th>
-              <th className="num">Ready</th>
-              <th className="num">In this shipment</th>
-            </tr>
-          </thead>
-          <tbody>
-            {available.map((i) => (
-              <tr key={i.orderItemId}>
-                <td>{i.product}</td>
-                <td className="num">{i.available.toLocaleString("en-IN")}</td>
-                <td className="num">
-                  <input
-                    className="cell-input num"
-                    aria-label={`Quantity of ${i.product} in this shipment`}
-                    inputMode="numeric"
-                    value={qty[i.orderItemId] ?? ""}
-                    onChange={(e) => setQty({ ...qty, [i.orderItemId]: e.target.value.replace(/\D/g, "") })}
-                  />
-                </td>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th className="num">Ready</th>
+                <th className="num">In this shipment</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {available.map((i) => (
+                <tr key={i.orderItemId}>
+                  <td>{i.product}</td>
+                  <td className="num">{i.available.toLocaleString("en-IN")}</td>
+                  <td className="num">
+                    <input
+                      className="cell-input num"
+                      aria-label={`Quantity of ${i.product} in this shipment`}
+                      inputMode="numeric"
+                      value={qty[i.orderItemId] ?? ""}
+                      onChange={(e) => setQty({ ...qty, [i.orderItemId]: e.target.value.replace(/\D/g, "") })}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <CarrierFields value={courier} carriers={carriers} onChange={setCourier} />
         <p className="t-body-xs muted">You can add the courier and AWB later, before marking it dispatched.</p>
         {create.error ? <p className="alert alert-error">{errText(create.error)}</p> : null}

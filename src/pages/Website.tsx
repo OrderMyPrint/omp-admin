@@ -90,48 +90,50 @@ function Pages() {
   return (
     <>
       {list.error ? <p className="alert alert-error">{errText(list.error)}</p> : null}
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Page</th>
-            <th>Address</th>
-            <th>Type</th>
-            <th>Status</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {(list.data ?? []).map((p) => (
-            <tr key={p.id}>
-              <td>
-                <strong>{p.title}</strong>
-              </td>
-              <td className="mono">{p.path}</td>
-              <td>{p.type.toLowerCase()}</td>
-              <td>
-                <div className="row">
-                  {p.published ? (
-                    <span className="badge badge-success">Published</span>
-                  ) : (
-                    <span className="badge">Not published</span>
-                  )}
-                  {p.hasDraft ? <span className="badge badge-warning">Unpublished changes</span> : null}
-                </div>
-              </td>
-              <td>
-                <div className="row">
-                  <Link className="link" to={`/website/editor/${p.id}`}>
-                    Visual editor
-                  </Link>
-                  <button type="button" className="link" onClick={() => setEditing(p.id)}>
-                    Edit form
-                  </button>
-                </div>
-              </td>
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Page</th>
+              <th>Address</th>
+              <th>Type</th>
+              <th>Status</th>
+              <th />
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {(list.data ?? []).map((p) => (
+              <tr key={p.id}>
+                <td>
+                  <strong>{p.title}</strong>
+                </td>
+                <td className="mono">{p.path}</td>
+                <td>{p.type.toLowerCase()}</td>
+                <td>
+                  <div className="row">
+                    {p.published ? (
+                      <span className="badge badge-success">Published</span>
+                    ) : (
+                      <span className="badge">Not published</span>
+                    )}
+                    {p.hasDraft ? <span className="badge badge-warning">Unpublished changes</span> : null}
+                  </div>
+                </td>
+                <td>
+                  <div className="row">
+                    <Link className="link" to={`/website/editor/${p.id}`}>
+                      Visual editor
+                    </Link>
+                    <button type="button" className="link" onClick={() => setEditing(p.id)}>
+                      Edit form
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }
@@ -447,45 +449,47 @@ function PageEditor({ id, onClose }: { id: string; onClose: () => void }) {
       </div>
       <div className="card">
         <h3 className="t-h5">Version history</h3>
-        <table className="table">
-          <tbody>
-            {page.data.versions.map((v: Json) => (
-              <tr key={v.id}>
-                <td>Version {v.versionNo}</td>
-                <td>
-                  <span
-                    className={
-                      v.status === "PUBLISHED"
-                        ? "badge badge-success"
-                        : v.status === "DRAFT"
-                          ? "badge badge-warning"
-                          : "badge"
-                    }
-                  >
-                    {v.status.toLowerCase()}
-                  </span>
-                </td>
-                <td>{v.publishedAt ? new Date(v.publishedAt).toLocaleString("en-IN") : "—"}</td>
-                <td>
-                  {v.status === "ARCHIVED" && can("content.write") ? (
-                    <button
-                      type="button"
-                      className="link"
-                      onClick={() =>
-                        run(
-                          () => api(`/admin/content/pages/${id}/versions/${v.id}/restore`, { method: "POST" }),
-                          "Restored into the draft. Publish to make it live.",
-                        )
+        <div className="table-wrap">
+          <table className="table">
+            <tbody>
+              {page.data.versions.map((v: Json) => (
+                <tr key={v.id}>
+                  <td>Version {v.versionNo}</td>
+                  <td>
+                    <span
+                      className={
+                        v.status === "PUBLISHED"
+                          ? "badge badge-success"
+                          : v.status === "DRAFT"
+                            ? "badge badge-warning"
+                            : "badge"
                       }
                     >
-                      Restore
-                    </button>
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                      {v.status.toLowerCase()}
+                    </span>
+                  </td>
+                  <td>{v.publishedAt ? new Date(v.publishedAt).toLocaleString("en-IN") : "—"}</td>
+                  <td>
+                    {v.status === "ARCHIVED" && can("content.write") ? (
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() =>
+                          run(
+                            () => api(`/admin/content/pages/${id}/versions/${v.id}/restore`, { method: "POST" }),
+                            "Restored into the draft. Publish to make it live.",
+                          )
+                        }
+                      >
+                        Restore
+                      </button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </>
   );
@@ -815,32 +819,34 @@ function Media() {
         never edited here.
       </p>
       <Notice notice={notice} />
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Image</th>
-            <th>Alt text (required to publish)</th>
-            <th>Used on</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(media.data ?? []).map((m) => (
-            <tr key={m.id}>
-              <td className="mono">{m.fileName}</td>
-              <td>
-                <input
-                  aria-label={`Alt text for ${m.fileName}`}
-                  defaultValue={m.alt}
-                  disabled={!can("media.write")}
-                  style={{ width: "100%" }}
-                  onBlur={(e) => e.target.value !== m.alt && saveAlt(m.id, e.target.value)}
-                />
-              </td>
-              <td>{m.usedOn.length ? m.usedOn.join(", ") : <span className="muted">Not used</span>}</td>
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Image</th>
+              <th>Alt text (required to publish)</th>
+              <th>Used on</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {(media.data ?? []).map((m) => (
+              <tr key={m.id}>
+                <td className="mono">{m.fileName}</td>
+                <td>
+                  <input
+                    aria-label={`Alt text for ${m.fileName}`}
+                    defaultValue={m.alt}
+                    disabled={!can("media.write")}
+                    style={{ width: "100%" }}
+                    onBlur={(e) => e.target.value !== m.alt && saveAlt(m.id, e.target.value)}
+                  />
+                </td>
+                <td>{m.usedOn.length ? m.usedOn.join(", ") : <span className="muted">Not used</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }
@@ -1009,30 +1015,32 @@ function Settings() {
       ) : null}
       <div className="card">
         <h2 className="t-h5">Redirects</h2>
-        <table className="table">
-          <tbody>
-            {(redirects.data ?? []).map((r) => (
-              <tr key={r.id}>
-                <td className="mono">{r.fromPath}</td>
-                <td className="mono">→ {r.toPath}</td>
-                <td>{r.permanent ? "301" : "302"}</td>
-                <td>
-                  {editable ? (
-                    <button
-                      type="button"
-                      className="link"
-                      onClick={() =>
-                        run(() => api(`/admin/content/redirects/${r.id}`, { method: "DELETE" }), "Redirect removed.")
-                      }
-                    >
-                      Remove
-                    </button>
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-wrap">
+          <table className="table">
+            <tbody>
+              {(redirects.data ?? []).map((r) => (
+                <tr key={r.id}>
+                  <td className="mono">{r.fromPath}</td>
+                  <td className="mono">→ {r.toPath}</td>
+                  <td>{r.permanent ? "301" : "302"}</td>
+                  <td>
+                    {editable ? (
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() =>
+                          run(() => api(`/admin/content/redirects/${r.id}`, { method: "DELETE" }), "Redirect removed.")
+                        }
+                      >
+                        Remove
+                      </button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         {editable ? (
           <button
             type="button"

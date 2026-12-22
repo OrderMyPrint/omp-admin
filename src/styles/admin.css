@@ -667,24 +667,8 @@ fieldset.field {
   font-weight: 600;
 }
 
-@media (max-width: 1023px) {
-  .shell {
-    grid-template-columns: 1fr;
-  }
-
-  .sidebar {
-    position: static;
-    height: auto;
-  }
-
-  .grid-2,
-  .layout-split {
-    grid-template-columns: 1fr;
-  }
-
-  .content {
-    padding: 20px 16px;
-  }
+.layout-split-detail {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
 }
 
 .dialog-wide {
@@ -1070,4 +1054,391 @@ a.kpi:hover {
 /* AD-ACC-01 · Your account */
 .account-card {
   max-width: 520px;
+}
+
+/* ======================================================================
+   Phones and tablets (AD-RESP-01)
+   >= 1280 px  desktop: full 256 px sidebar
+   1024-1279   small laptop / tablet landscape: 240 px sidebar
+   < 1024      tablet portrait and phone: sidebar slides in from the menu button
+   < 768       phone: compact top bar, single-column forms, bottom-sheet dialogs
+   ====================================================================== */
+
+.sidebar-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.menu-button,
+.sidebar-close,
+.sidebar-scrim,
+.topbar-logo {
+  display: none;
+}
+
+.topbar-start {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Wide tables scroll sideways inside their own box instead of stretching the page. */
+.table-wrap {
+  position: relative; /* keeps screen-reader-only labels in cells inside the scroll box */
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--omp-color-border-default);
+  border-radius: var(--omp-radius-lg);
+  background: var(--omp-color-bg-surface);
+  overscroll-behavior-x: contain;
+}
+
+.table-wrap > .table {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+}
+
+.roles-list {
+  flex: 0 0 280px;
+}
+
+/* Long status notes under a field or in a card wrap; badges in tables stay on one line. */
+.field > .badge,
+.field > span > .badge,
+.card > .badge {
+  align-self: flex-start;
+  max-width: 100%;
+  white-space: normal;
+}
+
+/* Touch screens of any size (tablets in landscape too): finger-size targets. */
+@media (pointer: coarse) {
+  .nav-link,
+  .btn-sm,
+  .btn-icon,
+  .chip,
+  .cell-input,
+  .tab,
+  .table .link,
+  .table select {
+    min-height: 44px;
+  }
+
+  .btn-icon {
+    width: 44px;
+  }
+}
+
+@media (max-width: 1279px) {
+  .shell {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+
+  .nav-link {
+    gap: 10px;
+  }
+
+  .content {
+    padding: 24px;
+  }
+
+  .topbar {
+    padding: 12px 24px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 60;
+    width: min(300px, 86vw);
+    height: 100dvh;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    box-shadow: var(--omp-elevation-3);
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform 220ms ease,
+      visibility 0s linear 220ms;
+  }
+
+  .shell[data-menu-open="true"] .sidebar {
+    visibility: visible;
+    transform: none;
+    transition: transform 220ms ease;
+  }
+
+  .sidebar-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    display: block;
+    background: rgb(11 27 51 / 0.55);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 220ms ease;
+  }
+
+  .shell[data-menu-open="true"] .sidebar-scrim {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  body.menu-open {
+    overflow: hidden;
+  }
+
+  .sidebar-close {
+    display: inline-grid;
+    width: 44px;
+    min-height: 44px;
+    color: var(--omp-color-text-inverse);
+    background: transparent;
+  }
+
+  /* Bigger touch targets in the menu. */
+  .nav-link {
+    min-height: 44px;
+  }
+
+  .menu-button {
+    display: inline-grid;
+    width: 44px;
+    min-height: 44px;
+    color: var(--omp-color-text-primary);
+    background: transparent;
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    min-height: 60px;
+    padding: 8px 16px 8px 8px;
+  }
+
+  .topbar-logo {
+    display: block;
+    width: 48px;
+    height: auto;
+  }
+
+  .content {
+    padding: 24px 20px;
+  }
+
+  .layout-split,
+  .layout-split-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .roles-list {
+    flex-basis: 100%;
+  }
+
+  .page-header {
+    flex-wrap: wrap;
+  }
+
+  /* Tabs scroll sideways rather than wrapping onto two lines. */
+  .tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  /* Columns keep a readable width and the table scrolls sideways; long text wraps. */
+  .table th {
+    white-space: nowrap;
+  }
+
+  .table td {
+    max-width: 280px;
+  }
+
+  .table-wrap > .table {
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .table-wrap .table td:first-child {
+    max-width: 50vw;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .kanban {
+    grid-template-columns: repeat(5, minmax(240px, 1fr));
+    scroll-snap-type: x proximity;
+  }
+
+  .kanban-col {
+    scroll-snap-align: start;
+  }
+
+  .row-between,
+  .list-rows li {
+    flex-wrap: wrap;
+  }
+
+  .drawer {
+    width: min(520px, 100%);
+  }
+}
+
+@media (max-width: 767px) {
+  .topbar {
+    gap: 8px;
+  }
+
+  .topbar-user {
+    gap: 4px;
+  }
+
+  .topbar-name {
+    display: none;
+  }
+
+  .avatar {
+    margin-right: 4px;
+  }
+
+  .topbar-action {
+    width: 44px;
+    padding: 0;
+  }
+
+  .topbar-action .btn-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .content {
+    gap: 16px;
+    padding: 16px 12px calc(24px + env(safe-area-inset-bottom));
+  }
+
+  .page-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .page-header > .row,
+  .page-header > div:last-child:not(:first-child) {
+    flex-wrap: wrap;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+  .grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 16 px text in fields stops iPhones zooming in when a field is tapped. */
+  .field input,
+  .field select,
+  .field textarea,
+  .cell-input {
+    font-size: 16px;
+  }
+
+  .kpis,
+  .kpis-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .kpi {
+    padding: 14px;
+  }
+
+  .kanban {
+    grid-template-columns: repeat(5, minmax(78vw, 1fr));
+  }
+
+  .bars li {
+    grid-template-columns: minmax(0, 1fr) 48px;
+    gap: 6px 12px;
+  }
+
+  .bars .bar-track {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+
+  .summary {
+    grid-template-columns: minmax(96px, 40%) minmax(0, 1fr);
+  }
+
+  .summary dd {
+    overflow-wrap: anywhere;
+  }
+
+  /* First column stays in view while a wide table scrolls sideways. */
+  .table-wrap .table tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--omp-color-bg-surface);
+    box-shadow: 1px 0 0 var(--omp-color-border-default);
+  }
+
+  .table-wrap .table th:first-child {
+    background: var(--omp-color-bg-subtle);
+  }
+
+  .table th,
+  .table td {
+    padding: 10px 12px;
+  }
+
+  /* Dialogs become bottom sheets; side drawers take the full width. */
+  .scrim:not(.scrim-drawer) {
+    place-items: end stretch;
+    padding: 0;
+  }
+
+  .scrim:not(.scrim-drawer) > .dialog {
+    width: 100%;
+    max-height: 92dvh;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    border-radius: var(--omp-radius-xl) var(--omp-radius-xl) 0 0;
+  }
+
+  .drawer {
+    width: 100%;
+    padding: 20px 16px 0;
+  }
+
+  .drawer-footer {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .auth-card {
+    padding: 24px 20px;
+  }
 }

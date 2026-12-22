@@ -451,86 +451,88 @@ function QuoteEditor({ id, onBack }: { id: string; onBack: () => void }) {
       ) : null}
 
       <section className="card stack">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Line</th>
-              <th className="num">Qty</th>
-              <th className="num">Engine price</th>
-              <th className="num">Quoted unit (₹)</th>
-              <th>Override</th>
-              <th className="num">GST</th>
-              <th className="num">Line total</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((l, i) => {
-              const over = l.engineUnitPrice && !same(l.unitPrice, l.engineUnitPrice);
-              const percent = over ? ((Number(l.unitPrice) / Number(l.engineUnitPrice) - 1) * 100).toFixed(1) : null;
-              const sub = Math.round(Number(l.unitPrice) * l.quantity * 100) / 100;
-              // A product line added in this session is priced by the engine when the lines are saved.
-              const pending = !!l.productId && !l.engineUnitPrice;
-              return (
-                <tr key={i}>
-                  <td>
-                    <strong>{l.description}</strong>
-                    {!l.productId ? <span className="t-body-xs muted"> · other charge</span> : null}
-                  </td>
-                  <td className="num">{l.quantity.toLocaleString("en-IN")}</td>
-                  <td className="num">{pending ? "On save" : l.engineUnitPrice ? rupees(l.engineUnitPrice) : "—"}</td>
-                  <td className="num">
-                    <input
-                      className="cell-input num"
-                      aria-label={`Quoted unit price for ${l.description}`}
-                      inputMode="decimal"
-                      value={pending ? "" : l.unitPrice}
-                      placeholder={pending ? "On save" : undefined}
-                      disabled={!canWrite || pending || (!!l.productId && !canOverride)}
-                      onChange={(e) => change(i, { unitPrice: e.target.value.replace(/[^0-9.]/g, "") })}
-                    />
-                  </td>
-                  <td>
-                    {percent ? (
-                      <span className="badge badge-warning">
-                        {Number(percent) > 0 ? "+" : ""}
-                        {percent}%
-                      </span>
-                    ) : (
-                      <span className="badge">None</span>
-                    )}
-                  </td>
-                  <td className="num">{pending ? "—" : `${Number(l.gstRate)}%`}</td>
-                  <td className="num">
-                    {pending ? "—" : rupees((sub + Math.round(sub * Number(l.gstRate)) / 100).toFixed(2))}
-                  </td>
-                  <td className="num">
-                    {canWrite ? (
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-icon"
-                        aria-label={`Remove ${l.description}`}
-                        onClick={() => {
-                          setLines((current) => current.filter((_, n) => n !== i));
-                          setDirty(true);
-                        }}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    ) : null}
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Line</th>
+                <th className="num">Qty</th>
+                <th className="num">Engine price</th>
+                <th className="num">Quoted unit (₹)</th>
+                <th>Override</th>
+                <th className="num">GST</th>
+                <th className="num">Line total</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((l, i) => {
+                const over = l.engineUnitPrice && !same(l.unitPrice, l.engineUnitPrice);
+                const percent = over ? ((Number(l.unitPrice) / Number(l.engineUnitPrice) - 1) * 100).toFixed(1) : null;
+                const sub = Math.round(Number(l.unitPrice) * l.quantity * 100) / 100;
+                // A product line added in this session is priced by the engine when the lines are saved.
+                const pending = !!l.productId && !l.engineUnitPrice;
+                return (
+                  <tr key={i}>
+                    <td>
+                      <strong>{l.description}</strong>
+                      {!l.productId ? <span className="t-body-xs muted"> · other charge</span> : null}
+                    </td>
+                    <td className="num">{l.quantity.toLocaleString("en-IN")}</td>
+                    <td className="num">{pending ? "On save" : l.engineUnitPrice ? rupees(l.engineUnitPrice) : "—"}</td>
+                    <td className="num">
+                      <input
+                        className="cell-input num"
+                        aria-label={`Quoted unit price for ${l.description}`}
+                        inputMode="decimal"
+                        value={pending ? "" : l.unitPrice}
+                        placeholder={pending ? "On save" : undefined}
+                        disabled={!canWrite || pending || (!!l.productId && !canOverride)}
+                        onChange={(e) => change(i, { unitPrice: e.target.value.replace(/[^0-9.]/g, "") })}
+                      />
+                    </td>
+                    <td>
+                      {percent ? (
+                        <span className="badge badge-warning">
+                          {Number(percent) > 0 ? "+" : ""}
+                          {percent}%
+                        </span>
+                      ) : (
+                        <span className="badge">None</span>
+                      )}
+                    </td>
+                    <td className="num">{pending ? "—" : `${Number(l.gstRate)}%`}</td>
+                    <td className="num">
+                      {pending ? "—" : rupees((sub + Math.round(sub * Number(l.gstRate)) / 100).toFixed(2))}
+                    </td>
+                    <td className="num">
+                      {canWrite ? (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-icon"
+                          aria-label={`Remove ${l.description}`}
+                          onClick={() => {
+                            setLines((current) => current.filter((_, n) => n !== i));
+                            setDirty(true);
+                          }}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      ) : null}
+                    </td>
+                  </tr>
+                );
+              })}
+              {!lines.length ? (
+                <tr>
+                  <td colSpan={8} className="muted">
+                    No lines yet. Add what you’re quoting for.
                   </td>
                 </tr>
-              );
-            })}
-            {!lines.length ? (
-              <tr>
-                <td colSpan={8} className="muted">
-                  No lines yet. Add what you’re quoting for.
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
         {canWrite ? (
           <div className="row" style={{ justifyContent: "space-between" }}>
             <div className="row">
@@ -608,17 +610,19 @@ function QuoteEditor({ id, onBack }: { id: string; onBack: () => void }) {
           {q.revisions.length ? (
             <section className="card stack">
               <h2 className="t-h5">Sent revisions</h2>
-              <table className="table">
-                <tbody>
-                  {q.revisions.map((r) => (
-                    <tr key={r.revision}>
-                      <td>Revision {r.revision}</td>
-                      <td>{dateTimeText(r.sentAt)}</td>
-                      <td className="num">{rupees(r.snapshot.totals.total)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="table-wrap">
+                <table className="table">
+                  <tbody>
+                    {q.revisions.map((r) => (
+                      <tr key={r.revision}>
+                        <td>Revision {r.revision}</td>
+                        <td>{dateTimeText(r.sentAt)}</td>
+                        <td className="num">{rupees(r.snapshot.totals.total)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </section>
           ) : null}
         </div>

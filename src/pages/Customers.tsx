@@ -126,49 +126,51 @@ function CustomerList({ onOpen, openCompany }: { onOpen: (id: string) => void; o
     <>
       <SearchBox id="customer-search" placeholder="Name, mobile or email" onSearch={setQ} />
       {list.error ? <p className="alert alert-error">{errText(list.error)}</p> : null}
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Mobile</th>
-            <th>Company</th>
-            <th className="num">Orders</th>
-            <th className="num">Lifetime</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(list.data ?? []).map((c) => (
-            <tr key={c.id}>
-              <td>
-                <button type="button" className="link" onClick={() => onOpen(c.id)}>
-                  <strong>{c.name}</strong>
-                </button>
-              </td>
-              <td>{phoneText(c.phone)}</td>
-              <td>
-                {c.companies.length
-                  ? c.companies.map((m) => (
-                      <button key={m.id} type="button" className="link" onClick={() => openCompany(m.id)}>
-                        {m.name} ({m.role.toLowerCase()})
-                      </button>
-                    ))
-                  : "—"}
-              </td>
-              <td className="num">{c.orders}</td>
-              <td className="num">{rupees(c.lifetimeValue)}</td>
-            </tr>
-          ))}
-          {list.data && !list.data.length ? (
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
             <tr>
-              <td colSpan={5} className="muted">
-                {q
-                  ? "No customers match."
-                  : "No customers yet. They appear here after their first sign-in on the website."}
-              </td>
+              <th>Name</th>
+              <th>Mobile</th>
+              <th>Company</th>
+              <th className="num">Orders</th>
+              <th className="num">Lifetime</th>
             </tr>
-          ) : null}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {(list.data ?? []).map((c) => (
+              <tr key={c.id}>
+                <td>
+                  <button type="button" className="link" onClick={() => onOpen(c.id)}>
+                    <strong>{c.name}</strong>
+                  </button>
+                </td>
+                <td>{phoneText(c.phone)}</td>
+                <td>
+                  {c.companies.length
+                    ? c.companies.map((m) => (
+                        <button key={m.id} type="button" className="link" onClick={() => openCompany(m.id)}>
+                          {m.name} ({m.role.toLowerCase()})
+                        </button>
+                      ))
+                    : "—"}
+                </td>
+                <td className="num">{c.orders}</td>
+                <td className="num">{rupees(c.lifetimeValue)}</td>
+              </tr>
+            ))}
+            {list.data && !list.data.length ? (
+              <tr>
+                <td colSpan={5} className="muted">
+                  {q
+                    ? "No customers match."
+                    : "No customers yet. They appear here after their first sign-in on the website."}
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
       <p className="t-body-xs muted">Lifetime value counts paid orders that weren’t cancelled.</p>
     </>
   );
@@ -188,22 +190,24 @@ function OrdersAndQuotes({ orders, quotes }: { orders: OrderRef[]; quotes: Quote
       <section className="card">
         <h2 className="t-h5">Orders</h2>
         {orders.length ? (
-          <table className="table">
-            <tbody>
-              {orders.map((o) => (
-                <tr key={o.id}>
-                  <td>
-                    <a className="link" href={`/orders?order=${o.id}`}>
-                      {o.number}
-                    </a>
-                  </td>
-                  <td>{dateText(o.placedAt)}</td>
-                  <td>{label(o.status)}</td>
-                  <td className="num">{rupees(o.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-wrap">
+            <table className="table">
+              <tbody>
+                {orders.map((o) => (
+                  <tr key={o.id}>
+                    <td>
+                      <a className="link" href={`/orders?order=${o.id}`}>
+                        {o.number}
+                      </a>
+                    </td>
+                    <td>{dateText(o.placedAt)}</td>
+                    <td>{label(o.status)}</td>
+                    <td className="num">{rupees(o.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <p className="t-body-s muted">No orders yet.</p>
         )}
@@ -211,21 +215,23 @@ function OrdersAndQuotes({ orders, quotes }: { orders: OrderRef[]; quotes: Quote
       <section className="card">
         <h2 className="t-h5">Quotations</h2>
         {quotes.length ? (
-          <table className="table">
-            <tbody>
-              {quotes.map((q) => (
-                <tr key={q.id}>
-                  <td>
-                    <a className="link" href={`/quotations?quote=${q.id}`}>
-                      {q.number}
-                    </a>
-                  </td>
-                  <td>{label(q.status)}</td>
-                  <td className="num">{Number(q.total) ? rupees(q.total) : "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-wrap">
+            <table className="table">
+              <tbody>
+                {quotes.map((q) => (
+                  <tr key={q.id}>
+                    <td>
+                      <a className="link" href={`/quotations?quote=${q.id}`}>
+                        {q.number}
+                      </a>
+                    </td>
+                    <td>{label(q.status)}</td>
+                    <td className="num">{Number(q.total) ? rupees(q.total) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <p className="t-body-s muted">No quotations yet.</p>
         )}
@@ -383,45 +389,47 @@ function CompanyList({ onOpen }: { onOpen: (id: string) => void }) {
         ) : null}
       </div>
       {list.error ? <p className="alert alert-error">{errText(list.error)}</p> : null}
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Company</th>
-            <th>GSTIN</th>
-            <th className="num">Members</th>
-            <th className="num">Quotations</th>
-            <th>Credit terms</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(list.data ?? []).map((c) => (
-            <tr key={c.id}>
-              <td>
-                <button type="button" className="link" onClick={() => onOpen(c.id)}>
-                  <strong>{c.name}</strong>
-                </button>
-              </td>
-              <td className="mono">{c.gstin ?? "—"}</td>
-              <td className="num">{c.members}</td>
-              <td className="num">{c.quotes}</td>
-              <td>
-                {c.creditEnabled ? (
-                  <span className="badge badge-success">{c.creditTermsDays} days</span>
-                ) : (
-                  <span className="badge">Pay before production</span>
-                )}
-              </td>
-            </tr>
-          ))}
-          {list.data && !list.data.length ? (
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
             <tr>
-              <td colSpan={5} className="muted">
-                {q ? "No companies match." : "No company accounts yet."}
-              </td>
+              <th>Company</th>
+              <th>GSTIN</th>
+              <th className="num">Members</th>
+              <th className="num">Quotations</th>
+              <th>Credit terms</th>
             </tr>
-          ) : null}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {(list.data ?? []).map((c) => (
+              <tr key={c.id}>
+                <td>
+                  <button type="button" className="link" onClick={() => onOpen(c.id)}>
+                    <strong>{c.name}</strong>
+                  </button>
+                </td>
+                <td className="mono">{c.gstin ?? "—"}</td>
+                <td className="num">{c.members}</td>
+                <td className="num">{c.quotes}</td>
+                <td>
+                  {c.creditEnabled ? (
+                    <span className="badge badge-success">{c.creditTermsDays} days</span>
+                  ) : (
+                    <span className="badge">Pay before production</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {list.data && !list.data.length ? (
+              <tr>
+                <td colSpan={5} className="muted">
+                  {q ? "No companies match." : "No company accounts yet."}
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
       {creating ? (
         <Dialog title="New company" onClose={() => setCreating(false)}>
           <form
@@ -548,47 +556,49 @@ function CompanyDetail({
             <div className="stack">
               <section className="card stack">
                 <h2 className="t-h5">Members</h2>
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Mobile</th>
-                      <th>Role</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {c.members.map((m) => (
-                      <tr key={m.id}>
-                        <td>
-                          <button type="button" className="link" onClick={() => open({ customer: m.id })}>
-                            <strong>{m.name}</strong>
-                          </button>
-                        </td>
-                        <td>{phoneText(m.phone)}</td>
-                        <td>{label(m.role)}</td>
-                        <td className="num">
-                          {canWrite ? (
-                            <button
-                              type="button"
-                              className="link"
-                              onClick={() => confirm(`Remove ${m.name} from ${c.name}?`) && removeMember.mutate(m.id)}
-                            >
-                              Remove
-                            </button>
-                          ) : null}
-                        </td>
-                      </tr>
-                    ))}
-                    {!c.members.length ? (
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
                       <tr>
-                        <td colSpan={4} className="muted">
-                          No members yet.
-                        </td>
+                        <th>Name</th>
+                        <th>Mobile</th>
+                        <th>Role</th>
+                        <th />
                       </tr>
-                    ) : null}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {c.members.map((m) => (
+                        <tr key={m.id}>
+                          <td>
+                            <button type="button" className="link" onClick={() => open({ customer: m.id })}>
+                              <strong>{m.name}</strong>
+                            </button>
+                          </td>
+                          <td>{phoneText(m.phone)}</td>
+                          <td>{label(m.role)}</td>
+                          <td className="num">
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                className="link"
+                                onClick={() => confirm(`Remove ${m.name} from ${c.name}?`) && removeMember.mutate(m.id)}
+                              >
+                                Remove
+                              </button>
+                            ) : null}
+                          </td>
+                        </tr>
+                      ))}
+                      {!c.members.length ? (
+                        <tr>
+                          <td colSpan={4} className="muted">
+                            No members yet.
+                          </td>
+                        </tr>
+                      ) : null}
+                    </tbody>
+                  </table>
+                </div>
                 {canWrite ? (
                   <form
                     className="row"

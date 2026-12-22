@@ -86,54 +86,56 @@ export function Production() {
       <section className="card stack">
         <h2 className="t-h5">Ready to start ({board.data?.startable.length ?? 0})</h2>
         {board.data?.startable.length ? (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Order</th>
-                <th>Item</th>
-                <th className="num">Qty</th>
-                <th>Payment</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {board.data.startable.map((s) => (
-                <tr key={s.orderItemId}>
-                  <td>
-                    <a className="link" href={`/orders?order=${s.order.id}`}>
-                      {s.order.number}
-                    </a>
-                    <div className="t-body-xs muted">{s.order.customer}</div>
-                  </td>
-                  <td>
-                    <strong>{s.product}</strong>
-                    <div className="t-body-xs muted">{s.spec}</div>
-                  </td>
-                  <td className="num">{s.quantity.toLocaleString("en-IN")}</td>
-                  <td>
-                    {s.onCredit ? (
-                      <span className="badge badge-warning">Unpaid · credit terms</span>
-                    ) : (
-                      <span className="badge badge-success">Paid</span>
-                    )}
-                    {s.order.onHold ? <span className="badge badge-warning">On hold</span> : null}
-                  </td>
-                  <td className="num">
-                    {canWrite ? (
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        disabled={s.order.onHold}
-                        onClick={() => setStarting(s)}
-                      >
-                        Start job
-                      </button>
-                    ) : null}
-                  </td>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Item</th>
+                  <th className="num">Qty</th>
+                  <th>Payment</th>
+                  <th />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {board.data.startable.map((s) => (
+                  <tr key={s.orderItemId}>
+                    <td>
+                      <a className="link" href={`/orders?order=${s.order.id}`}>
+                        {s.order.number}
+                      </a>
+                      <div className="t-body-xs muted">{s.order.customer}</div>
+                    </td>
+                    <td>
+                      <strong>{s.product}</strong>
+                      <div className="t-body-xs muted">{s.spec}</div>
+                    </td>
+                    <td className="num">{s.quantity.toLocaleString("en-IN")}</td>
+                    <td>
+                      {s.onCredit ? (
+                        <span className="badge badge-warning">Unpaid · credit terms</span>
+                      ) : (
+                        <span className="badge badge-success">Paid</span>
+                      )}
+                      {s.order.onHold ? <span className="badge badge-warning">On hold</span> : null}
+                    </td>
+                    <td className="num">
+                      {canWrite ? (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          disabled={s.order.onHold}
+                          onClick={() => setStarting(s)}
+                        >
+                          Start job
+                        </button>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <p className="t-body-s muted">Nothing is waiting to start. Paid order items appear here.</p>
         )}

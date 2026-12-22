@@ -165,60 +165,62 @@ function PaymentList() {
         </form>
       </div>
       {list.error ? <p className="alert alert-error">{errText(list.error)}</p> : null}
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Payment</th>
-            <th>Order</th>
-            <th className="num">Amount</th>
-            <th>Last event</th>
-            <th>Status</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {(list.data ?? []).map((p) => (
-            <tr key={p.id}>
-              <td className="mono">{p.providerRef}</td>
-              <td>
-                <a className="link" href={`/orders?order=${p.order.id}`}>
-                  {p.order.number}
-                </a>
-                <div className="t-body-xs muted">{p.order.customer}</div>
-              </td>
-              <td className="num">
-                {rupees(p.amount)}
-                {Number(p.refunded) ? <div className="t-body-xs muted">{rupees(p.refunded)} refunded</div> : null}
-              </td>
-              <td className="t-body-s">
-                {p.lastEvent
-                  ? `${p.lastEvent.kind}${p.lastEvent.verified ? " · signature ✓" : " · not verified"} · ${dateTimeText(p.lastEvent.receivedAt)}`
-                  : p.status === "CREATED"
-                    ? `Waiting ${minutesSince(p.createdAt)} min for the gateway`
-                    : "—"}
-              </td>
-              <td>
-                <span className={PAYMENT_BADGE[p.status][0]}>{PAYMENT_BADGE[p.status][1]}</span>
-                {p.refundPending ? <span className="badge badge-warning">Refund pending</span> : null}
-              </td>
-              <td className="num">
-                {p.status === "CAPTURED" && can("refunds.request") ? (
-                  <button type="button" className="link" onClick={() => setRequesting(p)}>
-                    Request refund
-                  </button>
-                ) : null}
-              </td>
-            </tr>
-          ))}
-          {list.data && !list.data.length ? (
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
             <tr>
-              <td colSpan={6} className="muted">
-                {search || status ? "No payments match." : "No payments yet."}
-              </td>
+              <th>Payment</th>
+              <th>Order</th>
+              <th className="num">Amount</th>
+              <th>Last event</th>
+              <th>Status</th>
+              <th />
             </tr>
-          ) : null}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {(list.data ?? []).map((p) => (
+              <tr key={p.id}>
+                <td className="mono">{p.providerRef}</td>
+                <td>
+                  <a className="link" href={`/orders?order=${p.order.id}`}>
+                    {p.order.number}
+                  </a>
+                  <div className="t-body-xs muted">{p.order.customer}</div>
+                </td>
+                <td className="num">
+                  {rupees(p.amount)}
+                  {Number(p.refunded) ? <div className="t-body-xs muted">{rupees(p.refunded)} refunded</div> : null}
+                </td>
+                <td className="t-body-s">
+                  {p.lastEvent
+                    ? `${p.lastEvent.kind}${p.lastEvent.verified ? " · signature ✓" : " · not verified"} · ${dateTimeText(p.lastEvent.receivedAt)}`
+                    : p.status === "CREATED"
+                      ? `Waiting ${minutesSince(p.createdAt)} min for the gateway`
+                      : "—"}
+                </td>
+                <td>
+                  <span className={PAYMENT_BADGE[p.status][0]}>{PAYMENT_BADGE[p.status][1]}</span>
+                  {p.refundPending ? <span className="badge badge-warning">Refund pending</span> : null}
+                </td>
+                <td className="num">
+                  {p.status === "CAPTURED" && can("refunds.request") ? (
+                    <button type="button" className="link" onClick={() => setRequesting(p)}>
+                      Request refund
+                    </button>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+            {list.data && !list.data.length ? (
+              <tr>
+                <td colSpan={6} className="muted">
+                  {search || status ? "No payments match." : "No payments yet."}
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
       {requesting ? <RequestRefund payment={requesting} onClose={() => setRequesting(null)} /> : null}
     </>
   );
@@ -326,47 +328,49 @@ function RefundList() {
         ))}
       </div>
       {list.error ? <p className="alert alert-error">{errText(list.error)}</p> : null}
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Order</th>
-            <th className="num">Amount</th>
-            <th>Reason</th>
-            <th>Requested</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(list.data ?? []).map((r) => (
-            <tr key={r.id}>
-              <td>
-                <button type="button" className="link" onClick={() => setOpen(r.id)}>
-                  <strong>{r.order.number}</strong>
-                </button>
-                <div className="t-body-xs muted">{r.order.customer}</div>
-              </td>
-              <td className="num">
-                {rupees(r.amount)}
-                <div className="t-body-xs muted">{r.full ? "full" : `of ${rupees(r.paid)}`}</div>
-              </td>
-              <td className="t-body-s">{r.reason}</td>
-              <td className="t-body-s">
-                {r.requestedBy?.name ?? "System"} · {dateTimeText(r.createdAt)}
-              </td>
-              <td>
-                <span className={REFUND_BADGE[r.status][0]}>{REFUND_BADGE[r.status][1]}</span>
-              </td>
-            </tr>
-          ))}
-          {list.data && !list.data.length ? (
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
             <tr>
-              <td colSpan={5} className="muted">
-                No refunds here.
-              </td>
+              <th>Order</th>
+              <th className="num">Amount</th>
+              <th>Reason</th>
+              <th>Requested</th>
+              <th>Status</th>
             </tr>
-          ) : null}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {(list.data ?? []).map((r) => (
+              <tr key={r.id}>
+                <td>
+                  <button type="button" className="link" onClick={() => setOpen(r.id)}>
+                    <strong>{r.order.number}</strong>
+                  </button>
+                  <div className="t-body-xs muted">{r.order.customer}</div>
+                </td>
+                <td className="num">
+                  {rupees(r.amount)}
+                  <div className="t-body-xs muted">{r.full ? "full" : `of ${rupees(r.paid)}`}</div>
+                </td>
+                <td className="t-body-s">{r.reason}</td>
+                <td className="t-body-s">
+                  {r.requestedBy?.name ?? "System"} · {dateTimeText(r.createdAt)}
+                </td>
+                <td>
+                  <span className={REFUND_BADGE[r.status][0]}>{REFUND_BADGE[r.status][1]}</span>
+                </td>
+              </tr>
+            ))}
+            {list.data && !list.data.length ? (
+              <tr>
+                <td colSpan={5} className="muted">
+                  No refunds here.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
       {current ? <RefundDialog refund={current} onClose={() => setOpen(null)} /> : null}
     </>
   );
@@ -572,45 +576,47 @@ function EventList() {
         rejected and never change a payment.
       </p>
       {list.error ? <p className="alert alert-error">{errText(list.error)}</p> : null}
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Received</th>
-            <th>Gateway</th>
-            <th>Event</th>
-            <th>Payment</th>
-            <th className="num">Amount</th>
-            <th>Signature</th>
-            <th>Result</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(list.data ?? []).map((e) => (
-            <tr key={e.id}>
-              <td>{dateTimeText(e.receivedAt)}</td>
-              <td>{e.provider}</td>
-              <td>{e.kind}</td>
-              <td className="mono">{e.providerRef ?? "—"}</td>
-              <td className="num">{e.amount ? rupees(e.amount) : "—"}</td>
-              <td>
-                {e.verified ? (
-                  <span className="badge badge-success">Verified</span>
-                ) : (
-                  <span className="badge badge-warning">Not verified</span>
-                )}
-              </td>
-              <td>{e.outcome}</td>
-            </tr>
-          ))}
-          {list.data && !list.data.length ? (
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
             <tr>
-              <td colSpan={7} className="muted">
-                No gateway messages yet.
-              </td>
+              <th>Received</th>
+              <th>Gateway</th>
+              <th>Event</th>
+              <th>Payment</th>
+              <th className="num">Amount</th>
+              <th>Signature</th>
+              <th>Result</th>
             </tr>
-          ) : null}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {(list.data ?? []).map((e) => (
+              <tr key={e.id}>
+                <td>{dateTimeText(e.receivedAt)}</td>
+                <td>{e.provider}</td>
+                <td>{e.kind}</td>
+                <td className="mono">{e.providerRef ?? "—"}</td>
+                <td className="num">{e.amount ? rupees(e.amount) : "—"}</td>
+                <td>
+                  {e.verified ? (
+                    <span className="badge badge-success">Verified</span>
+                  ) : (
+                    <span className="badge badge-warning">Not verified</span>
+                  )}
+                </td>
+                <td>{e.outcome}</td>
+              </tr>
+            ))}
+            {list.data && !list.data.length ? (
+              <tr>
+                <td colSpan={7} className="muted">
+                  No gateway messages yet.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }

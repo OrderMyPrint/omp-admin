@@ -149,47 +149,49 @@ function ProductPricing({
       {notice ? <p className={`alert alert-${notice.tone}`}>{notice.text}</p> : null}
       {versions.error ? <p className="alert alert-error">{errText(versions.error)}</p> : null}
 
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Version</th>
-            <th>Status</th>
-            <th>Effective from</th>
-            <th>Published by</th>
-            <th>Change summary</th>
-            <th>
-              <span className="visually-hidden">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {list.map((v) => (
-            <tr key={v.id} aria-current={v.id === shownId ? "true" : undefined}>
-              <td>
-                <strong>v{v.versionNo}</strong>
-              </td>
-              <td>
-                <span className={STATUS[v.status][0]}>{STATUS[v.status][1]}</span>
-              </td>
-              <td>
-                {v.status === "DRAFT"
-                  ? "—"
-                  : v.status === "SCHEDULED"
-                    ? dateTimeText(v.effectiveFrom)
-                    : dateText(v.effectiveFrom)}
-              </td>
-              <td>{v.publishedAt ? `${v.publishedBy ?? "Seed data"} · ${dateText(v.publishedAt)}` : "—"}</td>
-              <td>{v.note ?? (isReferenceSource(v.source) ? "Reference rates (D-08)" : "—")}</td>
-              <td>
-                <button type="button" className="link" onClick={() => onVersion(v.id)}>
-                  {v.status === "DRAFT" && can("pricing.write") ? "Edit" : "View"}
-                  <span className="visually-hidden"> v{v.versionNo}</span>
-                </button>
-              </td>
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Version</th>
+              <th>Status</th>
+              <th>Effective from</th>
+              <th>Published by</th>
+              <th>Change summary</th>
+              <th>
+                <span className="visually-hidden">Actions</span>
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {list.map((v) => (
+              <tr key={v.id} aria-current={v.id === shownId ? "true" : undefined}>
+                <td>
+                  <strong>v{v.versionNo}</strong>
+                </td>
+                <td>
+                  <span className={STATUS[v.status][0]}>{STATUS[v.status][1]}</span>
+                </td>
+                <td>
+                  {v.status === "DRAFT"
+                    ? "—"
+                    : v.status === "SCHEDULED"
+                      ? dateTimeText(v.effectiveFrom)
+                      : dateText(v.effectiveFrom)}
+                </td>
+                <td>{v.publishedAt ? `${v.publishedBy ?? "Seed data"} · ${dateText(v.publishedAt)}` : "—"}</td>
+                <td>{v.note ?? (isReferenceSource(v.source) ? "Reference rates (D-08)" : "—")}</td>
+                <td>
+                  <button type="button" className="link" onClick={() => onVersion(v.id)}>
+                    {v.status === "DRAFT" && can("pricing.write") ? "Edit" : "View"}
+                    <span className="visually-hidden"> v{v.versionNo}</span>
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {shownId ? (
         <VersionView
@@ -456,65 +458,67 @@ function TiersCard({
         The first tier is the minimum order. A quantity uses the highest tier at or below it
         {product.quantityMode === "SIZES" ? " (all sizes added together)" : ""}.
       </p>
-      <table className="table">
-        <thead>
-          <tr>
-            <th>From ({unit})</th>
-            <th>Unit price (₹)</th>
-            <th>Order total at that quantity</th>
-            {editable ? (
-              <th>
-                <span className="visually-hidden">Remove</span>
-              </th>
-            ) : null}
-          </tr>
-        </thead>
-        <tbody>
-          {doc.tiers.map((tier, i) => (
-            <tr key={i}>
-              <td>
-                <input
-                  className="cell-input"
-                  type="number"
-                  min={1}
-                  aria-label={`Tier ${i + 1} minimum quantity`}
-                  disabled={!editable}
-                  value={tier.minQty}
-                  onChange={(e) => setTier(i, { minQty: Number(e.target.value) })}
-                />
-              </td>
-              <td>
-                <input
-                  className="cell-input"
-                  inputMode="decimal"
-                  aria-label={`Tier ${i + 1} unit price`}
-                  disabled={!editable}
-                  value={tier.unitPrice}
-                  onChange={(e) => setTier(i, { unitPrice: money(e.target.value) })}
-                />
-              </td>
-              <td className="muted">
-                {Number.isFinite(Number(tier.unitPrice))
-                  ? rupees((Number(tier.unitPrice) * tier.minQty).toFixed(2))
-                  : "—"}
-              </td>
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>From ({unit})</th>
+              <th>Unit price (₹)</th>
+              <th>Order total at that quantity</th>
               {editable ? (
-                <td>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-icon"
-                    aria-label={`Remove tier ${i + 1}`}
-                    disabled={doc.tiers.length === 1}
-                    onClick={() => setDoc({ ...doc, tiers: doc.tiers.filter((_, j) => j !== i) })}
-                  >
-                    <Trash2 size={16} aria-hidden="true" />
-                  </button>
-                </td>
+                <th>
+                  <span className="visually-hidden">Remove</span>
+                </th>
               ) : null}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {doc.tiers.map((tier, i) => (
+              <tr key={i}>
+                <td>
+                  <input
+                    className="cell-input"
+                    type="number"
+                    min={1}
+                    aria-label={`Tier ${i + 1} minimum quantity`}
+                    disabled={!editable}
+                    value={tier.minQty}
+                    onChange={(e) => setTier(i, { minQty: Number(e.target.value) })}
+                  />
+                </td>
+                <td>
+                  <input
+                    className="cell-input"
+                    inputMode="decimal"
+                    aria-label={`Tier ${i + 1} unit price`}
+                    disabled={!editable}
+                    value={tier.unitPrice}
+                    onChange={(e) => setTier(i, { unitPrice: money(e.target.value) })}
+                  />
+                </td>
+                <td className="muted">
+                  {Number.isFinite(Number(tier.unitPrice))
+                    ? rupees((Number(tier.unitPrice) * tier.minQty).toFixed(2))
+                    : "—"}
+                </td>
+                {editable ? (
+                  <td>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-icon"
+                      aria-label={`Remove tier ${i + 1}`}
+                      disabled={doc.tiers.length === 1}
+                      onClick={() => setDoc({ ...doc, tiers: doc.tiers.filter((_, j) => j !== i) })}
+                    >
+                      <Trash2 size={16} aria-hidden="true" />
+                    </button>
+                  </td>
+                ) : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {editable ? (
         <div className="row">
           <button
@@ -617,47 +621,49 @@ function OptionPricesCard({
         Option prices (₹)
       </h3>
       <p className="t-body-s muted">Leave a box empty when the option costs nothing extra.</p>
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Option</th>
-            {COMPONENTS.map(([key, label, hint]) => (
-              <th key={key} title={hint}>
-                {label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {product.optionGroups.flatMap((group) => [
-            <tr key={group.id} className="table-group">
-              <th colSpan={4} scope="colgroup">
-                {group.label}
-              </th>
-            </tr>,
-            ...group.options.map((option) => (
-              <tr key={option.id}>
-                <td>
-                  {option.label}
-                  {!option.isAvailable ? <span className="muted"> · not orderable online</span> : null}
-                </td>
-                {COMPONENTS.map(([comp]) => (
-                  <td key={comp}>
-                    <input
-                      className="cell-input"
-                      inputMode="decimal"
-                      aria-label={`${group.label}: ${option.label} ${comp}`}
-                      disabled={!editable}
-                      value={doc.options[group.key]?.[option.key]?.[comp] ?? ""}
-                      onChange={(e) => setComponent(group.key, option.key, comp, e.target.value)}
-                    />
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Option</th>
+              {COMPONENTS.map(([key, label, hint]) => (
+                <th key={key} title={hint}>
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {product.optionGroups.flatMap((group) => [
+              <tr key={group.id} className="table-group">
+                <th colSpan={4} scope="colgroup">
+                  {group.label}
+                </th>
+              </tr>,
+              ...group.options.map((option) => (
+                <tr key={option.id}>
+                  <td>
+                    {option.label}
+                    {!option.isAvailable ? <span className="muted"> · not orderable online</span> : null}
                   </td>
-                ))}
-              </tr>
-            )),
-          ])}
-        </tbody>
-      </table>
+                  {COMPONENTS.map(([comp]) => (
+                    <td key={comp}>
+                      <input
+                        className="cell-input"
+                        inputMode="decimal"
+                        aria-label={`${group.label}: ${option.label} ${comp}`}
+                        disabled={!editable}
+                        value={doc.options[group.key]?.[option.key]?.[comp] ?? ""}
+                        onChange={(e) => setComponent(group.key, option.key, comp, e.target.value)}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              )),
+            ])}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -677,33 +683,35 @@ function DiffCard({ diff, versionNo }: { diff: Diff; versionNo: number }) {
           <span>Show unchanged</span>
         </label>
       </div>
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Component</th>
-            <th>v{diff.against!.versionNo} (live)</th>
-            <th>v{versionNo}</th>
-            <th>Change</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.component}>
-              <td>{r.label}</td>
-              <td>{r.component === "quoteFromQty" ? (r.before ?? "—") : rupees(r.before)}</td>
-              <td>{r.component === "quoteFromQty" ? (r.after ?? "—") : rupees(r.after)}</td>
-              <td>{r.change ?? "—"}</td>
-            </tr>
-          ))}
-          {!rows.length ? (
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
             <tr>
-              <td colSpan={4} className="muted">
-                No changes from the live version yet.
-              </td>
+              <th>Component</th>
+              <th>v{diff.against!.versionNo} (live)</th>
+              <th>v{versionNo}</th>
+              <th>Change</th>
             </tr>
-          ) : null}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.component}>
+                <td>{r.label}</td>
+                <td>{r.component === "quoteFromQty" ? (r.before ?? "—") : rupees(r.before)}</td>
+                <td>{r.component === "quoteFromQty" ? (r.after ?? "—") : rupees(r.after)}</td>
+                <td>{r.change ?? "—"}</td>
+              </tr>
+            ))}
+            {!rows.length ? (
+              <tr>
+                <td colSpan={4} className="muted">
+                  No changes from the live version yet.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -893,30 +901,32 @@ function PriceSummary({ title, result }: { title: string; result: PriceResult })
       ) : result.requiresQuote ? (
         <p className="alert alert-info">This quantity is priced by bulk quotation.</p>
       ) : (
-        <table className="table">
-          <tbody>
-            {result.lines.map((l) => (
-              <tr key={l.code + l.label}>
-                <td>{l.label}</td>
-                <td className="num">{rupees(l.amount)}</td>
+        <div className="table-wrap">
+          <table className="table">
+            <tbody>
+              {result.lines.map((l) => (
+                <tr key={l.code + l.label}>
+                  <td>{l.label}</td>
+                  <td className="num">{rupees(l.amount)}</td>
+                </tr>
+              ))}
+              <tr>
+                <th scope="row">Subtotal</th>
+                <td className="num">{rupees(result.subtotal)}</td>
               </tr>
-            ))}
-            <tr>
-              <th scope="row">Subtotal</th>
-              <td className="num">{rupees(result.subtotal)}</td>
-            </tr>
-            <tr>
-              <td>GST {Number(result.gstRate)}%</td>
-              <td className="num">{rupees(result.gst)}</td>
-            </tr>
-            <tr>
-              <th scope="row">Total</th>
-              <td className="num">
-                <strong>{rupees(result.total)}</strong>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+              <tr>
+                <td>GST {Number(result.gstRate)}%</td>
+                <td className="num">{rupees(result.gst)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Total</th>
+                <td className="num">
+                  <strong>{rupees(result.total)}</strong>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

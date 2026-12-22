@@ -350,74 +350,78 @@ export function OptionsRulesTab({
         ) : null}
       </div>
       <NoticeBar notice={notice} />
-      <table className="table">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Option group</th>
-            <th>Type</th>
-            <th>Values</th>
-            <th>Required</th>
-            <th>
-              <span className="visually-hidden">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {groups.map((g, i) => (
-            <tr key={g.id} aria-current={g.id === editing ? "true" : undefined}>
-              <td>{i + 1}</td>
-              <td>
-                <strong>{g.label}</strong>
-                <br />
-                <span className="mono">{g.key}</span>
-              </td>
-              <td>{KIND_LABEL[g.kind]}</td>
-              <td>
-                {g.options.length <= 3 ? g.options.map((o) => o.label).join(", ") || "—" : `${g.options.length} values`}
-              </td>
-              <td>{g.required ? "Yes" : "No"}</td>
-              <td>
-                <span className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
-                  {write ? (
-                    <>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-icon"
-                        aria-label={`Move ${g.label} up`}
-                        disabled={i === 0 || save.isPending}
-                        onClick={() => moveGroup(i, -1)}
-                      >
-                        <ArrowUp size={16} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-icon"
-                        aria-label={`Move ${g.label} down`}
-                        disabled={i === groups.length - 1 || save.isPending}
-                        onClick={() => moveGroup(i, 1)}
-                      >
-                        <ArrowDown size={16} aria-hidden="true" />
-                      </button>
-                    </>
-                  ) : null}
-                  <button type="button" className="link" onClick={() => setEditing(g.id === editing ? null : g.id)}>
-                    {g.id === editing ? "Close" : write ? "Edit" : "View"}
-                    <span className="visually-hidden"> {g.label}</span>
-                  </button>
-                </span>
-              </td>
-            </tr>
-          ))}
-          {!groups.length ? (
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
             <tr>
-              <td colSpan={6} className="muted">
-                No option groups yet. Add the first step customers choose, e.g. size or paper.
-              </td>
+              <th>#</th>
+              <th>Option group</th>
+              <th>Type</th>
+              <th>Values</th>
+              <th>Required</th>
+              <th>
+                <span className="visually-hidden">Actions</span>
+              </th>
             </tr>
-          ) : null}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {groups.map((g, i) => (
+              <tr key={g.id} aria-current={g.id === editing ? "true" : undefined}>
+                <td>{i + 1}</td>
+                <td>
+                  <strong>{g.label}</strong>
+                  <br />
+                  <span className="mono">{g.key}</span>
+                </td>
+                <td>{KIND_LABEL[g.kind]}</td>
+                <td>
+                  {g.options.length <= 3
+                    ? g.options.map((o) => o.label).join(", ") || "—"
+                    : `${g.options.length} values`}
+                </td>
+                <td>{g.required ? "Yes" : "No"}</td>
+                <td>
+                  <span className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
+                    {write ? (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-icon"
+                          aria-label={`Move ${g.label} up`}
+                          disabled={i === 0 || save.isPending}
+                          onClick={() => moveGroup(i, -1)}
+                        >
+                          <ArrowUp size={16} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-icon"
+                          aria-label={`Move ${g.label} down`}
+                          disabled={i === groups.length - 1 || save.isPending}
+                          onClick={() => moveGroup(i, 1)}
+                        >
+                          <ArrowDown size={16} aria-hidden="true" />
+                        </button>
+                      </>
+                    ) : null}
+                    <button type="button" className="link" onClick={() => setEditing(g.id === editing ? null : g.id)}>
+                      {g.id === editing ? "Close" : write ? "Edit" : "View"}
+                      <span className="visually-hidden"> {g.label}</span>
+                    </button>
+                  </span>
+                </td>
+              </tr>
+            ))}
+            {!groups.length ? (
+              <tr>
+                <td colSpan={6} className="muted">
+                  No option groups yet. Add the first step customers choose, e.g. size or paper.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
 
       {current ? (
         <GroupEditor
@@ -779,65 +783,67 @@ function GroupEditor({
         ) : null}
       </form>
 
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Option</th>
-            <th>Detail</th>
-            <th>Orderable online</th>
-            <th>If not, why</th>
-            <th>
-              <span className="visually-hidden">Save</span>
-            </th>
-            <th>
-              <span className="visually-hidden">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {group.options.map((o, i) => (
-            <tr key={o.id}>
-              {renderOptionRow(i)}
-              <td>
-                {write ? (
-                  <span className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-icon"
-                      aria-label={`Move ${o.label} up`}
-                      disabled={i === 0 || save.isPending}
-                      onClick={() => moveOption(i, -1)}
-                    >
-                      <ArrowUp size={16} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-icon"
-                      aria-label={`Move ${o.label} down`}
-                      disabled={i === group.options.length - 1 || save.isPending}
-                      onClick={() => moveOption(i, 1)}
-                    >
-                      <ArrowDown size={16} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-icon"
-                      aria-label={`Delete ${o.label}`}
-                      disabled={save.isPending}
-                      onClick={() => {
-                        if (window.confirm(`Delete the option “${o.label}”?`))
-                          save.mutate({ path: `/admin/catalogue/options/${o.id}`, method: "DELETE" });
-                      }}
-                    >
-                      <Trash2 size={16} aria-hidden="true" />
-                    </button>
-                  </span>
-                ) : null}
-              </td>
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Option</th>
+              <th>Detail</th>
+              <th>Orderable online</th>
+              <th>If not, why</th>
+              <th>
+                <span className="visually-hidden">Save</span>
+              </th>
+              <th>
+                <span className="visually-hidden">Actions</span>
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {group.options.map((o, i) => (
+              <tr key={o.id}>
+                {renderOptionRow(i)}
+                <td>
+                  {write ? (
+                    <span className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon"
+                        aria-label={`Move ${o.label} up`}
+                        disabled={i === 0 || save.isPending}
+                        onClick={() => moveOption(i, -1)}
+                      >
+                        <ArrowUp size={16} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon"
+                        aria-label={`Move ${o.label} down`}
+                        disabled={i === group.options.length - 1 || save.isPending}
+                        onClick={() => moveOption(i, 1)}
+                      >
+                        <ArrowDown size={16} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon"
+                        aria-label={`Delete ${o.label}`}
+                        disabled={save.isPending}
+                        onClick={() => {
+                          if (window.confirm(`Delete the option “${o.label}”?`))
+                            save.mutate({ path: `/admin/catalogue/options/${o.id}`, method: "DELETE" });
+                        }}
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
+                    </span>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {write ? (
         <form
@@ -1158,10 +1164,10 @@ export function SlugField({
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <div className="row" style={{ flexWrap: "nowrap" }}>
+      <div className="row">
         <input
           id={id}
-          style={{ flex: 1 }}
+          style={{ flex: "1 1 200px" }}
           pattern="[a-z0-9]+(-[a-z0-9]+)*"
           readOnly={!allowed}
           value={value}

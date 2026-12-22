@@ -101,38 +101,40 @@ export function Coupons() {
           <p className="t-body-s muted">Create a code, choose what it takes off and which products it applies to.</p>
         </div>
       ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Code</th>
-              <th>Type</th>
-              <th>Scope</th>
-              <th>Uses</th>
-              <th>Valid until</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(list.data ?? []).map((c) => (
-              <tr key={c.id}>
-                <td>
-                  <button type="button" className="link" onClick={() => setParams({ coupon: c.id })}>
-                    <strong>{c.code}</strong>
-                  </button>
-                </td>
-                <td>{discountText(c)}</td>
-                <td>{scopeText(c)}</td>
-                <td>
-                  {c.uses} / {c.maxUses ?? "∞"}
-                </td>
-                <td>{dayText(c.endsOn) ?? "No end date"}</td>
-                <td>
-                  <span className={BADGE[c.status][0]}>{BADGE[c.status][1]}</span>
-                </td>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Type</th>
+                <th>Scope</th>
+                <th>Uses</th>
+                <th>Valid until</th>
+                <th>Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {(list.data ?? []).map((c) => (
+                <tr key={c.id}>
+                  <td>
+                    <button type="button" className="link" onClick={() => setParams({ coupon: c.id })}>
+                      <strong>{c.code}</strong>
+                    </button>
+                  </td>
+                  <td>{discountText(c)}</td>
+                  <td>{scopeText(c)}</td>
+                  <td>
+                    {c.uses} / {c.maxUses ?? "∞"}
+                  </td>
+                  <td>{dayText(c.endsOn) ?? "No end date"}</td>
+                  <td>
+                    <span className={BADGE[c.status][0]}>{BADGE[c.status][1]}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {open ? <CouponDrawer id={open === "new" ? null : open} write={write} onClose={close} /> : null}
     </>
@@ -409,24 +411,26 @@ function CouponDrawer({ id, write, onClose }: { id: string | null; write: boolea
         {detail.data?.redemptions.length ? (
           <div className="stack" style={{ gap: 8 }}>
             <h3 className="t-h5">Recent orders</h3>
-            <table className="table">
-              <tbody>
-                {detail.data.redemptions.map((r) => (
-                  <tr key={r.id}>
-                    <td>
-                      <a className="link" href={`/orders?order=${r.order.id}`}>
-                        {r.order.number}
-                      </a>
-                      <div className="t-body-xs muted">
-                        {r.customer} · {dateTimeText(r.at)}
-                        {r.order.status === "CANCELLED" ? " · cancelled" : ""}
-                      </div>
-                    </td>
-                    <td className="num">−{rupees(r.amount)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="table-wrap">
+              <table className="table">
+                <tbody>
+                  {detail.data.redemptions.map((r) => (
+                    <tr key={r.id}>
+                      <td>
+                        <a className="link" href={`/orders?order=${r.order.id}`}>
+                          {r.order.number}
+                        </a>
+                        <div className="t-body-xs muted">
+                          {r.customer} · {dateTimeText(r.at)}
+                          {r.order.status === "CANCELLED" ? " · cancelled" : ""}
+                        </div>
+                      </td>
+                      <td className="num">−{rupees(r.amount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         ) : null}
 

@@ -114,67 +114,69 @@ function ProductsTab({ onEdit }: { onEdit: (id: string) => void }) {
         </div>
       </div>
       {products.error ? <p className="alert alert-error">{errText(products.error)}</p> : null}
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Product</th>
-            <th>Category</th>
-            <th>Pricing version</th>
-            <th>Artwork slots</th>
-            <th>Visible</th>
-            <th>
-              <span className="visually-hidden">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((p) => (
-            <tr key={p.id}>
-              <td>
-                <strong>{p.name}</strong>
-              </td>
-              <td>{p.category.name}</td>
-              <td>
-                {p.publishedVersionNo ? `v${p.publishedVersionNo} · published` : "Not published"}
-                {p.draftVersionNo ? (
-                  <>
-                    {" "}
-                    <span className="badge badge-warning">Draft v{p.draftVersionNo}</span>
-                  </>
-                ) : null}
-                {p.scheduled ? (
-                  <>
-                    {" "}
-                    <span className="badge badge-info">
-                      v{p.scheduled.versionNo} from {new Date(p.scheduled.effectiveFrom).toLocaleDateString("en-IN")}
-                    </span>
-                  </>
-                ) : null}
-              </td>
-              <td>{p.artworkSlots.join(", ") || "—"}</td>
-              <td>
-                {p.isVisible ? (
-                  <span className="badge badge-success">Live</span>
-                ) : (
-                  <span className="badge">Hidden</span>
-                )}
-              </td>
-              <td>
-                <button type="button" className="link" onClick={() => onEdit(p.id)}>
-                  Edit<span className="visually-hidden"> {p.name}</span>
-                </button>
-              </td>
-            </tr>
-          ))}
-          {products.data && !rows.length ? (
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
             <tr>
-              <td colSpan={6} className="muted">
-                No products match.
-              </td>
+              <th>Product</th>
+              <th>Category</th>
+              <th>Pricing version</th>
+              <th>Artwork slots</th>
+              <th>Visible</th>
+              <th>
+                <span className="visually-hidden">Actions</span>
+              </th>
             </tr>
-          ) : null}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((p) => (
+              <tr key={p.id}>
+                <td>
+                  <strong>{p.name}</strong>
+                </td>
+                <td>{p.category.name}</td>
+                <td>
+                  {p.publishedVersionNo ? `v${p.publishedVersionNo} · published` : "Not published"}
+                  {p.draftVersionNo ? (
+                    <>
+                      {" "}
+                      <span className="badge badge-warning">Draft v{p.draftVersionNo}</span>
+                    </>
+                  ) : null}
+                  {p.scheduled ? (
+                    <>
+                      {" "}
+                      <span className="badge badge-info">
+                        v{p.scheduled.versionNo} from {new Date(p.scheduled.effectiveFrom).toLocaleDateString("en-IN")}
+                      </span>
+                    </>
+                  ) : null}
+                </td>
+                <td>{p.artworkSlots.join(", ") || "—"}</td>
+                <td>
+                  {p.isVisible ? (
+                    <span className="badge badge-success">Live</span>
+                  ) : (
+                    <span className="badge">Hidden</span>
+                  )}
+                </td>
+                <td>
+                  <button type="button" className="link" onClick={() => onEdit(p.id)}>
+                    Edit<span className="visually-hidden"> {p.name}</span>
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {products.data && !rows.length ? (
+              <tr>
+                <td colSpan={6} className="muted">
+                  No products match.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }

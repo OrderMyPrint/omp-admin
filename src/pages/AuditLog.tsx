@@ -34,28 +34,30 @@ export function AuditLog() {
         </div>
       </div>
       {query.error ? <p className="alert alert-error">{(query.error as Error).message}</p> : null}
-      <table className="table">
-        <thead>
-          <tr>
-            <th>When</th>
-            <th>Action</th>
-            <th>Target</th>
-            <th>By</th>
-            <th>IP</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((e) => (
-            <tr key={e.id}>
-              <td>{new Date(e.at).toLocaleString("en-IN")}</td>
-              <td className="mono">{e.action}</td>
-              <td>{e.targetType ? `${e.targetType} · ${e.targetId?.slice(0, 8)}` : "—"}</td>
-              <td>{e.actorKind === "system" ? "System" : (e.actorId?.slice(0, 8) ?? "—")}</td>
-              <td className="mono">{e.ip ?? "—"}</td>
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>When</th>
+              <th>Action</th>
+              <th>Target</th>
+              <th>By</th>
+              <th>IP</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((e) => (
+              <tr key={e.id}>
+                <td>{new Date(e.at).toLocaleString("en-IN")}</td>
+                <td className="mono">{e.action}</td>
+                <td>{e.targetType ? `${e.targetType} · ${e.targetId?.slice(0, 8)}` : "—"}</td>
+                <td>{e.actorKind === "system" ? "System" : (e.actorId?.slice(0, 8) ?? "—")}</td>
+                <td className="mono">{e.ip ?? "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {query.hasNextPage ? (
         <button
           type="button"

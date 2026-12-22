@@ -150,121 +150,131 @@ function StaffTab() {
         </div>
       ) : null}
       {staff.error ? <p className="alert alert-error">{errText(staff.error)}</p> : null}
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Staff member</th>
-            <th>Role</th>
-            <th>Two-factor</th>
-            <th>Status</th>
-            <th>Last active</th>
-            {manage ? <th>Actions</th> : null}
-          </tr>
-        </thead>
-        <tbody>
-          {(staff.data ?? []).map((s) => {
-            const self = s.id === me?.id;
-            return (
-              <tr key={s.id}>
-                <td>
-                  <strong>{s.name}</strong>
-                  <br />
-                  <span className="muted">{s.email}</span>
-                </td>
-                <td>
-                  {manage && !self ? (
-                    <select
-                      aria-label={`Role for ${s.name}`}
-                      value={s.role?.id ?? ""}
-                      onChange={(e) =>
-                        act.mutate({ path: `/admin/staff/${s.id}`, method: "PATCH", body: { roleId: e.target.value } })
-                      }
-                    >
-                      {(roles.data ?? []).map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.name}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    s.role?.name
-                  )}
-                </td>
-                <td>
-                  {s.twoFactor ? (
-                    <span className="badge badge-success">On</span>
-                  ) : (
-                    <span className="badge badge-warning">Not set up</span>
-                  )}
-                </td>
-                <td>
-                  <span className={statusBadge[s.status]}>{s.status.toLowerCase()}</span>
-                </td>
-                <td>{s.lastActiveAt ? new Date(s.lastActiveAt).toLocaleString("en-IN") : "—"}</td>
-                {manage ? (
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Staff member</th>
+              <th>Role</th>
+              <th>Two-factor</th>
+              <th>Status</th>
+              <th>Last active</th>
+              {manage ? <th>Actions</th> : null}
+            </tr>
+          </thead>
+          <tbody>
+            {(staff.data ?? []).map((s) => {
+              const self = s.id === me?.id;
+              return (
+                <tr key={s.id}>
                   <td>
-                    {self ? (
-                      <span className="muted">You</span>
+                    <strong>{s.name}</strong>
+                    <br />
+                    <span className="muted">{s.email}</span>
+                  </td>
+                  <td>
+                    {manage && !self ? (
+                      <select
+                        aria-label={`Role for ${s.name}`}
+                        value={s.role?.id ?? ""}
+                        onChange={(e) =>
+                          act.mutate({
+                            path: `/admin/staff/${s.id}`,
+                            method: "PATCH",
+                            body: { roleId: e.target.value },
+                          })
+                        }
+                      >
+                        {(roles.data ?? []).map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.name}
+                          </option>
+                        ))}
+                      </select>
                     ) : (
-                      <div className="row">
-                        {s.status !== "DEACTIVATED" && (isOwner || s.role?.key !== "owner") ? (
-                          <button type="button" className="link" onClick={() => void resetPassword(s)}>
-                            Reset password
-                          </button>
-                        ) : null}
-                        {s.twoFactor ? (
-                          <button
-                            type="button"
-                            className="link"
-                            onClick={() => act.mutate({ path: `/admin/staff/${s.id}/reset-2fa`, method: "POST" })}
-                          >
-                            Reset 2FA
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className="link"
-                          onClick={() => act.mutate({ path: `/admin/staff/${s.id}/revoke-sessions`, method: "POST" })}
-                        >
-                          Sign out everywhere
-                        </button>
-                        {s.status === "ACTIVE" ? (
-                          <button
-                            type="button"
-                            className="link"
-                            onClick={() =>
-                              confirm(
-                                `Deactivate ${s.name}? They are signed out everywhere and can’t sign in until reactivated.`,
-                              ) &&
-                              act.mutate({
-                                path: `/admin/staff/${s.id}`,
-                                method: "PATCH",
-                                body: { status: "DEACTIVATED" },
-                              })
-                            }
-                          >
-                            Deactivate
-                          </button>
-                        ) : s.status === "DEACTIVATED" ? (
-                          <button
-                            type="button"
-                            className="link"
-                            onClick={() =>
-                              act.mutate({ path: `/admin/staff/${s.id}`, method: "PATCH", body: { status: "ACTIVE" } })
-                            }
-                          >
-                            Reactivate
-                          </button>
-                        ) : null}
-                      </div>
+                      s.role?.name
                     )}
                   </td>
-                ) : null}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                  <td>
+                    {s.twoFactor ? (
+                      <span className="badge badge-success">On</span>
+                    ) : (
+                      <span className="badge badge-warning">Not set up</span>
+                    )}
+                  </td>
+                  <td>
+                    <span className={statusBadge[s.status]}>{s.status.toLowerCase()}</span>
+                  </td>
+                  <td>{s.lastActiveAt ? new Date(s.lastActiveAt).toLocaleString("en-IN") : "—"}</td>
+                  {manage ? (
+                    <td>
+                      {self ? (
+                        <span className="muted">You</span>
+                      ) : (
+                        <div className="row">
+                          {s.status !== "DEACTIVATED" && (isOwner || s.role?.key !== "owner") ? (
+                            <button type="button" className="link" onClick={() => void resetPassword(s)}>
+                              Reset password
+                            </button>
+                          ) : null}
+                          {s.twoFactor ? (
+                            <button
+                              type="button"
+                              className="link"
+                              onClick={() => act.mutate({ path: `/admin/staff/${s.id}/reset-2fa`, method: "POST" })}
+                            >
+                              Reset 2FA
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            className="link"
+                            onClick={() => act.mutate({ path: `/admin/staff/${s.id}/revoke-sessions`, method: "POST" })}
+                          >
+                            Sign out everywhere
+                          </button>
+                          {s.status === "ACTIVE" ? (
+                            <button
+                              type="button"
+                              className="link"
+                              onClick={() =>
+                                confirm(
+                                  `Deactivate ${s.name}? They are signed out everywhere and can’t sign in until reactivated.`,
+                                ) &&
+                                act.mutate({
+                                  path: `/admin/staff/${s.id}`,
+                                  method: "PATCH",
+                                  body: { status: "DEACTIVATED" },
+                                })
+                              }
+                            >
+                              Deactivate
+                            </button>
+                          ) : s.status === "DEACTIVATED" ? (
+                            <button
+                              type="button"
+                              className="link"
+                              onClick={() =>
+                                act.mutate({
+                                  path: `/admin/staff/${s.id}`,
+                                  method: "PATCH",
+                                  body: { status: "ACTIVE" },
+                                })
+                              }
+                            >
+                              Reactivate
+                            </button>
+                          ) : null}
+                        </div>
+                      )}
+                    </td>
+                  ) : null}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
       <p className="alert alert-info">
         At least one active Owner is always required. Nobody can change their own role or status.
       </p>
@@ -427,7 +437,7 @@ function RolesTab() {
 
   return (
     <div className="row" style={{ alignItems: "flex-start" }}>
-      <div className="card" style={{ width: 280 }}>
+      <div className="card roles-list">
         <h2 className="t-h5">Roles</h2>
         {(roles.data ?? []).map((r) => (
           <button

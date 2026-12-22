@@ -183,51 +183,53 @@ function OrderList({ onOpen }: { onOpen: (id: string) => void }) {
         </form>
       </div>
       {list.error ? <p className="alert alert-error">{errText(list.error)}</p> : null}
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Order</th>
-            <th>Customer</th>
-            <th>Placed</th>
-            <th>Payment</th>
-            <th>Status</th>
-            <th className="num">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(list.data?.items ?? []).map((o) => (
-            <tr key={o.id}>
-              <td>
-                <button type="button" className="link" onClick={() => onOpen(o.id)}>
-                  <strong>{o.orderNumber}</strong>
-                </button>
-              </td>
-              <td>{o.customer}</td>
-              <td>{dateTimeText(o.placedAt)}</td>
-              <td>
-                <span className={PAYMENT[o.payment][0]}>{PAYMENT[o.payment][1]}</span>
-              </td>
-              <td>
-                <span className={STATUS[o.status][0]}>{STATUS[o.status][1]}</span>
-                {o.onHold ? (
-                  <>
-                    {" "}
-                    <span className="badge badge-warning">On hold</span>
-                  </>
-                ) : null}
-              </td>
-              <td className="num">{rupees(o.grandTotal)}</td>
-            </tr>
-          ))}
-          {list.data && !list.data.items.length ? (
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
             <tr>
-              <td colSpan={6} className="muted">
-                {search || status ? "No orders match." : "No orders yet."}
-              </td>
+              <th>Order</th>
+              <th>Customer</th>
+              <th>Placed</th>
+              <th>Payment</th>
+              <th>Status</th>
+              <th className="num">Total</th>
             </tr>
-          ) : null}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {(list.data?.items ?? []).map((o) => (
+              <tr key={o.id}>
+                <td>
+                  <button type="button" className="link" onClick={() => onOpen(o.id)}>
+                    <strong>{o.orderNumber}</strong>
+                  </button>
+                </td>
+                <td>{o.customer}</td>
+                <td>{dateTimeText(o.placedAt)}</td>
+                <td>
+                  <span className={PAYMENT[o.payment][0]}>{PAYMENT[o.payment][1]}</span>
+                </td>
+                <td>
+                  <span className={STATUS[o.status][0]}>{STATUS[o.status][1]}</span>
+                  {o.onHold ? (
+                    <>
+                      {" "}
+                      <span className="badge badge-warning">On hold</span>
+                    </>
+                  ) : null}
+                </td>
+                <td className="num">{rupees(o.grandTotal)}</td>
+              </tr>
+            ))}
+            {list.data && !list.data.items.length ? (
+              <tr>
+                <td colSpan={6} className="muted">
+                  {search || status ? "No orders match." : "No orders yet."}
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
       {pages > 1 ? (
         <nav className="row" style={{ justifyContent: "center" }} aria-label="Pages">
           <button
@@ -354,40 +356,44 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
             <h2 id="items-title" className="t-h4">
               Items &amp; production gate
             </h2>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Item</th>
-                  <th>Specification</th>
-                  <th>Status</th>
-                  <th className="num">Line total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {o.items.map((i) => (
-                  <tr key={i.id}>
-                    <td>
-                      <strong>{i.productName}</strong>
-                      <br />
-                      <span className="mono">
-                        × {i.quantity.toLocaleString("en-IN")} · pricing v{i.pricingVersionNo ?? "?"}
-                      </span>
-                    </td>
-                    <td className="t-body-s">
-                      {i.spec.options.map((g) => `${g.label}: ${g.choices.map((c) => c.label).join(", ")}`).join(" · ")}
-                    </td>
-                    <td>
-                      {i.status === "CANCELLED" ? (
-                        <span className="badge">Cancelled</span>
-                      ) : (
-                        <span className="badge badge-info">Active</span>
-                      )}
-                    </td>
-                    <td className="num">{rupees(i.lineTotal)}</td>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th>Specification</th>
+                    <th>Status</th>
+                    <th className="num">Line total</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {o.items.map((i) => (
+                    <tr key={i.id}>
+                      <td>
+                        <strong>{i.productName}</strong>
+                        <br />
+                        <span className="mono">
+                          × {i.quantity.toLocaleString("en-IN")} · pricing v{i.pricingVersionNo ?? "?"}
+                        </span>
+                      </td>
+                      <td className="t-body-s">
+                        {i.spec.options
+                          .map((g) => `${g.label}: ${g.choices.map((c) => c.label).join(", ")}`)
+                          .join(" · ")}
+                      </td>
+                      <td>
+                        {i.status === "CANCELLED" ? (
+                          <span className="badge">Cancelled</span>
+                        ) : (
+                          <span className="badge badge-info">Active</span>
+                        )}
+                      </td>
+                      <td className="num">{rupees(i.lineTotal)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <p className="alert alert-info row" style={{ flexWrap: "nowrap", alignItems: "flex-start" }}>
               <Info size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
               <span>
@@ -402,66 +408,70 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
             <h2 id="payments-title" className="t-h4">
               Payment &amp; events
             </h2>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Event</th>
-                  <th>Detail</th>
-                  <th>Received</th>
-                  <th>Verified</th>
-                </tr>
-              </thead>
-              <tbody>
-                {o.paymentEvents.map((e) => (
-                  <tr key={e.id}>
-                    <td>
-                      <strong>{e.kind}</strong>
-                      {e.outcome !== "applied" ? <span className="muted"> ({e.outcome})</span> : null}
-                    </td>
-                    <td className="t-body-s">
-                      {e.providerRef ?? "—"}
-                      {e.amount ? ` · ${rupees(e.amount)}` : ""}
-                      {e.outcome === "duplicate" ? " · same event id — ignored" : ""}
-                      {e.outcome === "rejected" && e.verified ? " · amount didn't match" : ""}
-                    </td>
-                    <td>{dateTimeText(e.receivedAt)}</td>
-                    <td>{e.verified ? "Signature ✓" : "Invalid signature"}</td>
-                  </tr>
-                ))}
-                {!o.paymentEvents.length ? (
-                  <tr>
-                    <td colSpan={4} className="muted">
-                      No gateway events yet.
-                    </td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </table>
-            {o.refunds.length ? (
+            <div className="table-wrap">
               <table className="table">
                 <thead>
                   <tr>
-                    <th>Refund</th>
-                    <th>Reason</th>
-                    <th>Status</th>
-                    <th className="num">Amount</th>
+                    <th>Event</th>
+                    <th>Detail</th>
+                    <th>Received</th>
+                    <th>Verified</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {o.refunds.map((r) => (
-                    <tr key={r.id}>
-                      <td>{dateTimeText(r.createdAt)}</td>
-                      <td>{r.reason}</td>
+                  {o.paymentEvents.map((e) => (
+                    <tr key={e.id}>
                       <td>
-                        <span className={r.status === "PROCESSED" ? "badge badge-success" : "badge badge-warning"}>
-                          {r.status === "PROCESSED" ? "Processed" : "Requested"}
-                        </span>
+                        <strong>{e.kind}</strong>
+                        {e.outcome !== "applied" ? <span className="muted"> ({e.outcome})</span> : null}
                       </td>
-                      <td className="num">{rupees(r.amount)}</td>
+                      <td className="t-body-s">
+                        {e.providerRef ?? "—"}
+                        {e.amount ? ` · ${rupees(e.amount)}` : ""}
+                        {e.outcome === "duplicate" ? " · same event id — ignored" : ""}
+                        {e.outcome === "rejected" && e.verified ? " · amount didn't match" : ""}
+                      </td>
+                      <td>{dateTimeText(e.receivedAt)}</td>
+                      <td>{e.verified ? "Signature ✓" : "Invalid signature"}</td>
                     </tr>
                   ))}
+                  {!o.paymentEvents.length ? (
+                    <tr>
+                      <td colSpan={4} className="muted">
+                        No gateway events yet.
+                      </td>
+                    </tr>
+                  ) : null}
                 </tbody>
               </table>
+            </div>
+            {o.refunds.length ? (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Refund</th>
+                      <th>Reason</th>
+                      <th>Status</th>
+                      <th className="num">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {o.refunds.map((r) => (
+                      <tr key={r.id}>
+                        <td>{dateTimeText(r.createdAt)}</td>
+                        <td>{r.reason}</td>
+                        <td>
+                          <span className={r.status === "PROCESSED" ? "badge badge-success" : "badge badge-warning"}>
+                            {r.status === "PROCESSED" ? "Processed" : "Requested"}
+                          </span>
+                        </td>
+                        <td className="num">{rupees(r.amount)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             ) : null}
           </section>
         </div>

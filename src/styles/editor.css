@@ -396,3 +396,109 @@ fieldset.plain {
 .toast .icon-btn:hover {
   background: rgb(255 255 255 / 12%);
 }
+
+/* ---- Phones and tablets (AD-RESP-01) ---- */
+.editor {
+  height: 100dvh;
+}
+
+.popover {
+  max-width: calc(100vw - 24px);
+}
+
+@media (max-width: 1023px) {
+  .editor {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  /* Top bar on two lines: title and preview size, then the actions. */
+  .editor-top {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .editor-top > .row:first-child {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 8px;
+    justify-items: start;
+  }
+
+  .editor-top > .row:first-child > .icon-btn {
+    grid-row: 1 / 3;
+  }
+
+  .editor-top > .row:first-child .muted {
+    display: none;
+  }
+
+  .editor-top > .editor-actions {
+    position: relative;
+    grid-column: 1 / -1;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  /* Version history opens across the bar, not off the left edge. */
+  .editor-actions .popover-anchor {
+    position: static;
+  }
+
+  .editor-actions .popover {
+    top: 48px;
+    right: auto;
+    left: 0;
+  }
+
+  .editor-actions .icon-btn {
+    width: 40px;
+    height: 44px;
+  }
+
+  .editor-actions .btn {
+    padding-inline: 12px;
+  }
+
+  .editor-actions .btn-secondary {
+    margin-left: auto;
+  }
+
+  .editor-panel {
+    width: 300px;
+  }
+
+  .editor-canvas {
+    padding: 12px;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Preview on top, editing panel below it. */
+  .editor-body {
+    flex-direction: column;
+  }
+
+  .editor-canvas {
+    order: -1;
+    flex: none;
+    height: 42dvh;
+    padding: 8px;
+    border-bottom: 1px solid var(--omp-color-border-default);
+  }
+
+  .editor-panel {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    border-right: 0;
+  }
+
+  .editor-panel-body {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .tiles {
+    grid-template-columns: 1fr 1fr;
+  }
+}
