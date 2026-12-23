@@ -5,10 +5,12 @@ import { ALL_ITEMS } from "./lib/nav";
 import { useSession } from "./lib/session";
 import { AuditLog } from "./pages/AuditLog";
 import { Account } from "./pages/Account";
+import { Artwork } from "./pages/Artwork";
 import { AcceptInvite, ForgotPassword, SignIn } from "./pages/Auth";
 import { Catalogue } from "./pages/Catalogue";
 import { Coupons } from "./pages/Coupons";
 import { Customers } from "./pages/Customers";
+import { Invoices } from "./pages/Invoices";
 import { Orders } from "./pages/Orders";
 import { Payments } from "./pages/Payments";
 import { Pricing } from "./pages/Pricing";
@@ -29,6 +31,8 @@ const screens: Record<string, ReactNode> = {
   "/orders": <Orders />,
   "/quotations": <Quotations />,
   "/customers": <Customers />,
+  "/artwork": <Artwork />,
+  "/invoices": <Invoices />,
   "/production": <Production />,
   "/qc": <QualityControl />,
   "/shipments": <Shipments />,

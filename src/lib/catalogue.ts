@@ -86,6 +86,7 @@ export type ProductDetail = {
   quantityMode: "TIERS" | "SIZES";
   sizes: string[];
   uploadTiming: UploadTiming;
+  qcChecklist: string[];
   taxProfile: { name: string; gstRate: string };
   publishedVersionNo: number | null;
   optionGroups: OptionGroup[];

@@ -15,7 +15,7 @@
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; frame-src https://www.ordermyprint.in https://omp-storefront.vercel.app; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+          "value": "default-src 'self'; img-src 'self' data: https://www.ordermyprint.in https://*.private.blob.vercel-storage.com https://*.public.blob.vercel-storage.com; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' https://vercel.com; frame-src https://www.ordermyprint.in https://omp-storefront.vercel.app; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         }
       ]
     }

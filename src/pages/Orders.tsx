@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Download, Info, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { api } from "../lib/api";
 import { dateText, dateTimeText, errText, rupees } from "../lib/catalogue";
 import { useSession } from "../lib/session";
 import { Dialog } from "./CatalogueStructure";
+import { OrderArtwork } from "./OrderArtwork";
 
 type OrderStatus =
   | "AWAITING_PAYMENT"
@@ -63,6 +64,8 @@ type Detail = {
     pricingVersionNo: number | null;
   }[];
   payments: { id: string; provider: string; providerRef: string; amount: string; status: string; createdAt: string }[];
+  quote: { id: string; number: string } | null;
+  invoices: { id: string; number: string; type: "INVOICE" | "CREDIT_NOTE"; total: string; issuedAt: string }[];
   refunds: { id: string; amount: string; reason: string; status: string; createdAt: string }[];
   paymentEvents: {
     id: string;
@@ -143,7 +146,7 @@ function OrderList({ onOpen }: { onOpen: (id: string) => void }) {
       </div>
       <p className="alert alert-info">
         Customer checkout opens once a payment gateway (D-06) and an SMS provider (D-25) are chosen. Until then, orders
-        here come from local testing only.
+        come from accepted quotations.
       </p>
       <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
         <div className="chips" role="group" aria-label="Filter by state">
@@ -307,6 +310,15 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
               ? ` · refund ${o.refunds.every((r) => r.status === "PROCESSED") ? "processed" : "requested"}`
               : ""}
             {o.gstin ? ` · GSTIN ${o.gstin}` : ""}
+            {o.quote ? (
+              <>
+                {" "}
+                · from quotation{" "}
+                <Link className="link" to={`/quotations?quote=${o.quote.id}`}>
+                  {o.quote.number}
+                </Link>
+              </>
+            ) : null}
           </p>
         </div>
         <div className="row">
@@ -398,11 +410,12 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
               <Info size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
               <span>
                 <strong>Production gate (server-enforced).</strong> An item enters production only when the order is
-                paid or credit-approved and every required artwork slot has an approved version. Artwork review and
-                production arrive with file storage (D-05).
+                paid or credit-approved and every artwork file is approved or marked as not needed.
               </span>
             </p>
           </section>
+
+          <OrderArtwork orderId={o.id} hasEmail={!!o.contact.email} closed={closed} />
 
           <section className="card" aria-labelledby="payments-title">
             <h2 id="payments-title" className="t-h4">
@@ -500,6 +513,8 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
             <p className="t-body-s muted">Immutable — later price changes never alter this order.</p>
           </section>
 
+          {can("invoices.read") ? <InvoiceCard order={o} onIssued={() => setNotice("Invoice issued.")} /> : null}
+
           <section className="card" aria-labelledby="customer-title">
             <h2 id="customer-title" className="t-h4">
               Customer &amp; delivery
@@ -523,12 +538,14 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
             <h2 id="activity-title" className="t-h4">
               Activity (audit)
             </h2>
+            {can("orders.write") ? <NoteForm orderId={o.id} /> : null}
             <ul className="timeline">
               {o.events.map((e, i) => (
                 <li key={i}>
                   <strong>{e.message}</strong>
                   <span className="t-body-s muted">
                     {actorText(e)} · {dateTimeText(e.at)}
+                    {e.kind.startsWith("note") ? " · staff only" : ""}
                   </span>
                 </li>
               ))}
@@ -544,6 +561,113 @@ function OrderDetail({ id, onBack }: { id: string; onBack: () => void }) {
         <CancelDialog order={o} onClose={() => setDialog(null)} onDone={(d, text) => done(d, text)} />
       ) : null}
     </>
+  );
+}
+
+/** A staff note on the order. Customers never see it. */
+function NoteForm({ orderId }: { orderId: string }) {
+  const client = useQueryClient();
+  const [text, setText] = useState("");
+  const add = useMutation({
+    mutationFn: () => api<Detail>(`/admin/orders/${orderId}/notes`, { method: "POST", body: { text: text.trim() } }),
+    onSuccess: (d) => {
+      client.setQueryData(["order", orderId], d);
+      setText("");
+    },
+  });
+  return (
+    <form
+      className="stack"
+      style={{ gap: 8 }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        add.mutate();
+      }}
+    >
+      <div className="field">
+        <label htmlFor="order-note">Add a note</label>
+        <textarea
+          id="order-note"
+          maxLength={1000}
+          style={{ minHeight: 64 }}
+          placeholder="Only staff can see this"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </div>
+      {add.error ? <p className="alert alert-error">{errText(add.error)}</p> : null}
+      <button
+        type="submit"
+        className="btn btn-secondary btn-sm"
+        style={{ alignSelf: "flex-start" }}
+        disabled={!text.trim() || add.isPending}
+      >
+        Save note
+      </button>
+    </form>
+  );
+}
+
+function InvoiceCard({ order, onIssued }: { order: Detail; onIssued: () => void }) {
+  const { can } = useSession();
+  const client = useQueryClient();
+  const issue = useMutation({
+    mutationFn: () => api("/admin/invoices", { method: "POST", body: { orderId: order.id } }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["order", order.id] });
+      void client.invalidateQueries({ queryKey: ["invoices"] });
+      onIssued();
+    },
+  });
+  const billable = !["AWAITING_PAYMENT", "CANCELLED"].includes(order.status);
+  return (
+    <section className="card" aria-labelledby="invoice-title">
+      <h2 id="invoice-title" className="t-h4">
+        Invoice
+      </h2>
+      {order.invoices.length ? (
+        <ul className="list-rows">
+          {order.invoices.map((i) => (
+            <li key={i.id}>
+              <div>
+                <Link className="link" to={`/invoices?invoice=${i.id}`}>
+                  {i.number}
+                </Link>
+                <p className="t-body-xs muted">
+                  {i.type === "CREDIT_NOTE" ? "Credit note" : "Tax invoice"} · {dateText(i.issuedAt)}
+                </p>
+              </div>
+              <strong>
+                {i.type === "CREDIT_NOTE" ? "− " : ""}
+                {rupees(i.total)}
+              </strong>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="t-body-s muted">
+          {billable
+            ? "No invoice yet."
+            : order.status === "CANCELLED"
+              ? "This order was cancelled before it was invoiced."
+              : "Can be issued once the order is paid, or in production on credit terms."}
+        </p>
+      )}
+      {issue.error ? <p className="alert alert-error">{errText(issue.error)}</p> : null}
+      {billable && can("invoices.issue") && !order.invoices.some((i) => i.type === "INVOICE") ? (
+        <button
+          type="button"
+          className="btn btn-secondary"
+          style={{ alignSelf: "flex-start" }}
+          disabled={issue.isPending}
+          onClick={() =>
+            confirm(`Issue the invoice for ${order.orderNumber}? It can’t be changed afterwards.`) && issue.mutate()
+          }
+        >
+          Issue invoice
+        </button>
+      ) : null}
+    </section>
   );
 }
 
@@ -605,7 +729,7 @@ function HoldDialog({ order, onClose, onDone }: { order: Detail; onClose: () => 
         <label className="check">
           <input type="checkbox" disabled />
           <span>
-            Notify the customer by SMS <span className="hint">· available once an SMS provider is set up (D-25)</span>
+            Tell the customer by SMS <span className="hint">· available once an SMS provider is set up (D-25)</span>
           </span>
         </label>
         {hold.error ? <p className="alert alert-error">{errText(hold.error)}</p> : null}

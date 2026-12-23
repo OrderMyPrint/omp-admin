@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Pencil, ShieldCheck, Trash2, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../lib/api";
 import {
   errText,
@@ -54,7 +55,8 @@ export function Dialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   const id = `dialog-${toKey(title)}`;
-  return (
+  // Rendered outside the page so a dialog's own form is never inside another form.
+  return createPortal(
     <div className="scrim" onClick={onClose}>
       <div
         className={`dialog${wide ? " dialog-wide" : ""}`}
@@ -73,7 +75,8 @@ export function Dialog({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

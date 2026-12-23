@@ -162,12 +162,14 @@ button {
 
 .topbar-user {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 12px;
 }
 
 .avatar {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   width: 36px;
@@ -362,6 +364,11 @@ button {
   color: var(--omp-color-status-warning-fg);
 }
 
+.badge-error {
+  background: var(--omp-color-status-error-bg);
+  color: var(--omp-color-status-error-fg);
+}
+
 .badge-info {
   background: var(--omp-color-status-info-bg);
   color: var(--omp-color-status-info-fg);
@@ -499,7 +506,9 @@ button {
   flex-direction: column;
   gap: 16px;
   width: min(440px, 100%);
+  max-height: calc(100dvh - 32px);
   padding: 28px;
+  overflow-y: auto;
   border-radius: var(--omp-radius-xl);
   background: var(--omp-color-bg-surface);
   box-shadow: var(--omp-elevation-3);
@@ -648,7 +657,7 @@ fieldset.field {
 
 .summary {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
   gap: 8px 16px;
   margin: 0;
   padding: 12px 16px;
@@ -663,6 +672,7 @@ fieldset.field {
 
 .summary dd {
   margin: 0;
+  overflow-wrap: anywhere;
   color: var(--omp-color-text-primary);
   font-weight: 600;
 }
@@ -888,6 +898,394 @@ fieldset.field {
   .no-print {
     display: none !important;
   }
+
+  /* Invoices and quotations: only the sheet prints, unless a job card is open. */
+  .content:has(.print-sheet) > *:not(.print-sheet),
+  .shell:has(.print-sheet) .sidebar,
+  .shell:has(.print-sheet) .topbar {
+    display: none !important;
+  }
+
+  .shell:has(.print-sheet) {
+    display: block;
+  }
+
+  .content:has(.print-sheet) {
+    padding: 0;
+  }
+
+  .print-sheet,
+  .print-sheet * {
+    visibility: visible;
+  }
+
+  .print-sheet.print-sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 0;
+    border: 0;
+    color: #000;
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .print-sheet .table-wrap {
+    overflow: visible;
+    border: 0;
+  }
+
+  .print-sheet .table,
+  .print-sheet .table-wrap > .table {
+    width: 100%;
+    font-size: 11px;
+  }
+
+  .print-sheet .table th,
+  .print-sheet .table td {
+    position: static;
+    padding: 6px;
+    background: none;
+    box-shadow: none;
+  }
+
+  .print-sheet tr {
+    break-inside: avoid;
+  }
+
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+}
+
+.print-only {
+  display: none;
+}
+
+.sheet-logo {
+  width: 96px;
+  height: auto;
+}
+
+.sheet-parties {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+.sheet-totals {
+  align-self: flex-end;
+  width: min(320px, 100%);
+}
+
+.sheet-sign {
+  align-self: flex-end;
+  text-align: right;
+}
+
+.check-print {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check-print li::before {
+  content: "☐";
+  margin-right: 8px;
+}
+
+.break {
+  overflow-wrap: anywhere;
+}
+
+.pre-line {
+  white-space: pre-line;
+}
+
+/* ---- Artwork review (AD-ART-01, AD-ART-02) and pictures ---- */
+
+.choice-card {
+  padding: 12px;
+  border: 1px solid var(--omp-color-border-default);
+  border-radius: var(--omp-radius-md);
+  cursor: pointer;
+}
+
+.choice-card input {
+  flex: none;
+}
+
+.choice-card .hint {
+  font-weight: 400;
+}
+
+.choice-card + .choice-card {
+  margin-top: 8px;
+}
+
+.choice-card:has(input:checked) {
+  border-color: var(--omp-color-border-selected);
+  box-shadow: inset 0 0 0 1px var(--omp-color-border-selected);
+}
+
+.choice-card:has(input:focus-visible) {
+  outline: 2px solid var(--omp-color-border-focus);
+  outline-offset: 2px;
+}
+
+/* The checkerboard shows which parts of the artwork are transparent. */
+.art-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 480px;
+  margin: 0 auto;
+  border: 1px solid var(--omp-color-border-default);
+  border-radius: var(--omp-radius-md);
+  background: repeating-conic-gradient(var(--omp-color-bg-muted) 0% 25%, #fff 0% 50%) 0 0 / 20px 20px;
+}
+
+.print-area {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.print-area svg {
+  width: 100%;
+  max-height: 220px;
+}
+
+.pa-bleed {
+  fill: var(--omp-color-status-error-bg);
+}
+
+.pa-cut {
+  fill: var(--omp-color-bg-surface);
+  stroke: var(--omp-color-border-selected);
+}
+
+.pa-safe {
+  fill: none;
+  stroke: var(--omp-color-status-success-fg);
+}
+
+.pa-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pa-key::before {
+  content: "";
+  width: 14px;
+  height: 10px;
+  border: 2px solid var(--omp-color-border-selected);
+}
+
+.pa-key-bleed::before {
+  border-color: transparent;
+  background: var(--omp-color-status-error-bg);
+  outline: 1px solid var(--omp-color-border-default);
+}
+
+.pa-key-safe::before {
+  border: 2px dashed var(--omp-color-status-success-fg);
+}
+
+.image-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.image-grid button {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 8px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--omp-color-border-default);
+  border-radius: var(--omp-radius-md);
+  background: var(--omp-color-bg-surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.image-grid button:hover {
+  border-color: var(--omp-color-border-strong);
+}
+
+.image-grid button:focus-visible {
+  outline: 2px solid var(--omp-color-border-focus);
+  outline-offset: 2px;
+}
+
+.image-grid button[aria-pressed="true"] {
+  border-color: var(--omp-color-border-selected);
+  box-shadow: inset 0 0 0 1px var(--omp-color-border-selected);
+}
+
+.image-grid img {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: var(--omp-radius-sm);
+  object-fit: contain;
+  background: var(--omp-color-bg-subtle);
+}
+
+.email-preview {
+  width: 100%;
+  height: 420px;
+  border: 1px solid var(--omp-color-border-default);
+  border-radius: var(--omp-radius-md);
+  background: #fff;
+}
+
+/* ---- Top bar: search and waiting work ---- */
+
+.nav-count {
+  min-width: 22px;
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: var(--omp-radius-full);
+  background: rgb(255 255 255 / 0.18);
+  font: 600 12px / 18px var(--omp-font-body);
+  text-align: center;
+}
+
+.top-search {
+  position: relative;
+  flex: 0 1 420px;
+  min-width: 0;
+}
+
+/* Account and sign out keep only their icons until there is room for the words as well as search. */
+@media (min-width: 768px) and (max-width: 1439px) {
+  .topbar-action {
+    width: 44px;
+    padding: 0;
+  }
+
+  .topbar-action .btn-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
+.top-search-box .input-icon input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px 0 40px;
+  border: 1px solid var(--omp-color-border-default);
+  border-radius: var(--omp-radius-md);
+  background: var(--omp-color-bg-surface);
+  color: inherit;
+  font: inherit;
+}
+
+.top-search-box .input-icon input:focus-visible {
+  outline: 2px solid var(--omp-color-border-focus);
+  outline-offset: 1px;
+}
+
+.top-search-toggle,
+.top-search-close {
+  display: none;
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 45;
+  width: 360px;
+  max-width: calc(100vw - 24px);
+  max-height: min(70dvh, 560px);
+  padding: 12px;
+  overflow-y: auto;
+  border: 1px solid var(--omp-color-border-default);
+  border-radius: var(--omp-radius-lg);
+  background: var(--omp-color-bg-surface);
+  box-shadow: var(--omp-elevation-3);
+}
+
+.top-search-results {
+  left: 0;
+  width: auto;
+}
+
+.popover ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.popover-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--omp-radius-md);
+  background: none;
+  color: inherit;
+  font: 400 14px / 20px var(--omp-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.popover-item > span:first-child {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.popover-item:hover,
+.popover-item:focus-visible {
+  background: var(--omp-color-bg-subtle);
+}
+
+.popover-item:focus-visible {
+  outline: 2px solid var(--omp-color-border-focus);
+}
+
+.bell {
+  position: relative;
+}
+
+.bell > .btn {
+  position: relative;
+}
+
+.bell-dot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: var(--omp-radius-full);
+  background: var(--omp-color-brand-navy);
+  color: #fff;
+  font: 700 11px / 18px var(--omp-font-body);
+}
+
+.bell-dot-urgent {
+  background: var(--omp-color-status-error-fg);
 }
 
 /* ---- Overview, order flow, reports, settings (AD-DASH-01, AD-MAP-01, AD-RPT-01, AD-SET-01) ---- */
@@ -899,6 +1297,7 @@ fieldset.field {
 }
 
 .kpi {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -915,6 +1314,8 @@ a.kpi:hover {
 }
 
 .kpi-value {
+  font-size: min(36px, 16cqi);
+  line-height: 1.25;
   color: var(--omp-color-text-primary);
 }
 
@@ -1004,7 +1405,7 @@ a.kpi:hover {
 
 .flow {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
   gap: 12px;
   margin: 0;
   padding: 0;
@@ -1304,6 +1705,10 @@ a.kpi:hover {
 }
 
 @media (max-width: 767px) {
+  .env-badge {
+    display: none;
+  }
+
   .topbar {
     gap: 8px;
   }
@@ -1440,5 +1845,47 @@ a.kpi:hover {
 
   .auth-card {
     padding: 24px 20px;
+  }
+}
+
+/* Phones: search is a button that opens over the whole top bar. */
+@media (max-width: 767px) {
+  .top-search {
+    position: static;
+    flex: none;
+    margin-left: auto;
+  }
+
+  .top-search-toggle,
+  .top-search-close {
+    display: inline-flex;
+  }
+
+  .top-search-box {
+    display: none;
+  }
+
+  .top-search[data-open="true"] .top-search-box {
+    position: absolute;
+    inset: 0;
+    z-index: 46;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 8px;
+    background: var(--omp-color-bg-surface);
+  }
+
+  .top-search-box .input-icon {
+    flex: 1;
+  }
+
+  .top-search-results,
+  .bell-panel {
+    position: fixed;
+    top: 68px;
+    right: 12px;
+    left: 12px;
+    width: auto;
   }
 }

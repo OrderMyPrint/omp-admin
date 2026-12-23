@@ -1,14 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Mail, PackageCheck, Plus, Printer, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type InputHTMLAttributes } from "react";
+import { Link, useSearchParams } from "react-router";
 import { api } from "../lib/api";
 import { dateText, dateTimeText, errText, rupees } from "../lib/catalogue";
 import { useSession } from "../lib/session";
 import { Dialog } from "./CatalogueStructure";
 import { phoneText } from "./Customers";
 
-type Status = "REQUESTED" | "UNDER_REVIEW" | "SENT" | "CLARIFICATION" | "ACCEPTED" | "DECLINED";
+type Status =
+  | "REQUESTED"
+  | "UNDER_REVIEW"
+  | "SENT"
+  | "CLARIFICATION"
+  | "ACCEPTED"
+  | "DECLINED"
+  | "EXPIRED"
+  | "CONVERTED";
 type Row = {
   id: string;
   number: string;
@@ -35,6 +43,11 @@ type Line = {
   lineSubtotal?: string;
   lineTotal?: string;
 };
+type Snapshot = {
+  totals: { subtotal: string; tax: string; total: string };
+  lines?: { description: string; quantity: number; unitPrice: string; gstRate: string; lineTotal?: string }[];
+  validUntil?: string | null;
+};
 type Quote = {
   id: string;
   number: string;
@@ -60,7 +73,8 @@ type Quote = {
   nextStatuses: Status[];
   totals: { subtotal: string; tax: string; total: string };
   lines: Line[];
-  revisions: { revision: number; sentAt: string; snapshot: { totals: { total: string } } }[];
+  revisions: { revision: number; sentAt: string; snapshot: Snapshot }[];
+  order: { id: string; orderNumber: string } | null;
 };
 type Options = {
   assignees: { id: string; name: string }[];
@@ -90,10 +104,12 @@ const STAGES: [Status, string][] = [
   ["CLARIFICATION", "Clarification"],
   ["ACCEPTED", "Accepted"],
 ];
-const STATUS_TEXT: Record<Status, string> = { ...Object.fromEntries(STAGES), DECLINED: "Declined" } as Record<
-  Status,
-  string
->;
+const STATUS_TEXT: Record<Status, string> = {
+  ...Object.fromEntries(STAGES),
+  DECLINED: "Declined",
+  EXPIRED: "Expired",
+  CONVERTED: "Turned into an order",
+} as Record<Status, string>;
 const BADGE: Record<Status, string> = {
   REQUESTED: "badge badge-info",
   UNDER_REVIEW: "badge badge-warning",
@@ -101,7 +117,14 @@ const BADGE: Record<Status, string> = {
   CLARIFICATION: "badge badge-warning",
   ACCEPTED: "badge badge-success",
   DECLINED: "badge",
+  EXPIRED: "badge badge-warning",
+  CONVERTED: "badge badge-success",
 };
+const CLOSED: [Status, string][] = [
+  ["CONVERTED", "turned into orders"],
+  ["EXPIRED", "expired"],
+  ["DECLINED", "declined"],
+];
 const same = (a: string, b: string) => Math.abs(Number(a) - Number(b)) < 0.00005;
 
 /** AD-QUO-01 / 02 · Quotations. */
@@ -117,7 +140,7 @@ function Pipeline({ onOpen }: { onOpen: (id: string) => void }) {
   const client = useQueryClient();
   const list = useQuery({ queryKey: ["quotes"], queryFn: () => api<Row[]>("/admin/quotes") });
   const [creating, setCreating] = useState(false);
-  const [showDeclined, setShowDeclined] = useState(false);
+  const [showing, setShowing] = useState<Status | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", phone: "", email: "", companyName: "" });
   const move = useMutation({
@@ -140,7 +163,6 @@ function Pipeline({ onOpen }: { onOpen: (id: string) => void }) {
     },
   });
   const rows = list.data ?? [];
-  const declined = rows.filter((r) => r.status === "DECLINED");
   const canWrite = can("quotes.write");
   const card = (r: Row) => (
     <li key={r.id}>
@@ -207,14 +229,23 @@ function Pipeline({ onOpen }: { onOpen: (id: string) => void }) {
           );
         })}
       </div>
-      {declined.length ? (
-        <section className="stack">
-          <button type="button" className="link" onClick={() => setShowDeclined((v) => !v)}>
-            {showDeclined ? "Hide" : "Show"} declined ({declined.length})
-          </button>
-          {showDeclined ? <ul className="kanban-declined">{declined.map(card)}</ul> : null}
-        </section>
-      ) : null}
+      <div className="row">
+        {CLOSED.map(([status, text]) => {
+          const count = rows.filter((r) => r.status === status).length;
+          return count ? (
+            <button
+              key={status}
+              type="button"
+              className="link"
+              aria-expanded={showing === status}
+              onClick={() => setShowing(showing === status ? null : status)}
+            >
+              {showing === status ? "Hide" : "Show"} {text} ({count})
+            </button>
+          ) : null;
+        })}
+      </div>
+      {showing ? <ul className="kanban-declined">{rows.filter((r) => r.status === showing).map(card)}</ul> : null}
       {creating ? (
         <Dialog title="New quotation" onClose={() => setCreating(false)}>
           <form
@@ -295,6 +326,7 @@ function QuoteEditor({ id, onBack }: { id: string; onBack: () => void }) {
   const [meta, setMeta] = useState({ validUntil: "", assignedToId: "", notes: "" });
   const [adding, setAdding] = useState<"product" | "other" | null>(null);
   const [confirmSend, setConfirmSend] = useState(false);
+  const [converting, setConverting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const metaDirty = useRef(false);
   const q = quote.data;
@@ -372,6 +404,11 @@ function QuoteEditor({ id, onBack }: { id: string; onBack: () => void }) {
     onSuccess: apply("Stage changed."),
   });
 
+  const remind = useMutation({
+    mutationFn: () => api<{ sentTo: string }>(`/admin/quotes/${id}/remind`, { method: "POST" }),
+    onSuccess: (r) => setNotice(`Reminder emailed to ${r.sentTo}.`),
+  });
+
   const totals = useMemo(() => {
     let subtotal = 0;
     let tax = 0;
@@ -386,11 +423,11 @@ function QuoteEditor({ id, onBack }: { id: string; onBack: () => void }) {
   if (quote.error) return <p className="alert alert-error">{errText(quote.error)}</p>;
   if (!q) return <p className="muted">Loading…</p>;
 
-  const closed = q.status === "ACCEPTED" || q.status === "DECLINED";
+  const closed = ["ACCEPTED", "DECLINED", "CONVERTED"].includes(q.status);
   const canWrite = can("quotes.write") && !closed;
   const canOverride = can("quotes.override_price");
   const overridden = lines.some((l) => l.engineUnitPrice && !same(l.unitPrice, l.engineUnitPrice));
-  const error = saveLines.error ?? saveMeta.error ?? move.error;
+  const error = saveLines.error ?? saveMeta.error ?? move.error ?? remind.error;
   const canSend = canWrite && !dirty && (q.status === "UNDER_REVIEW" || q.status === "CLARIFICATION");
   const change = (i: number, patch: Partial<Line>) => {
     setLines((current) => current.map((l, n) => (n === i ? { ...l, ...patch } : l)));
@@ -435,6 +472,26 @@ function QuoteEditor({ id, onBack }: { id: string; onBack: () => void }) {
                 </button>
               ))
             : null}
+          {q.revisions.length ? (
+            <button type="button" className="btn btn-secondary" onClick={() => window.print()}>
+              <Printer size={16} aria-hidden="true" /> Print / save PDF
+            </button>
+          ) : null}
+          {can("quotes.write") && q.status === "SENT" && q.contact.email ? (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={remind.isPending}
+              onClick={() => confirm(`Email a reminder to ${q.contact.email}?`) && remind.mutate()}
+            >
+              <Mail size={16} aria-hidden="true" /> Send reminder
+            </button>
+          ) : null}
+          {can("quotes.write") && q.status === "ACCEPTED" ? (
+            <button type="button" className="btn btn-primary" onClick={() => setConverting(true)}>
+              <PackageCheck size={16} aria-hidden="true" /> Create order
+            </button>
+          ) : null}
           {canWrite ? (
             <button type="button" className="btn btn-primary" disabled={!canSend} onClick={() => setConfirmSend(true)}>
               Send revision {q.revision + 1}
@@ -444,6 +501,20 @@ function QuoteEditor({ id, onBack }: { id: string; onBack: () => void }) {
       </div>
       {error ? <p className="alert alert-error">{errText(error)}</p> : null}
       {notice && !error ? <p className="alert alert-success">{notice}</p> : null}
+      {q.order ? (
+        <p className="alert alert-success">
+          This quotation became order{" "}
+          <Link className="link" to={`/orders?order=${q.order.id}`}>
+            {q.order.orderNumber}
+          </Link>
+          .
+        </p>
+      ) : null}
+      {q.status === "EXPIRED" ? (
+        <p className="alert alert-warning">
+          This quotation ran out on {dateText(q.validUntil)}. Move it back to review to send a new revision.
+        </p>
+      ) : null}
       {q.unsentChanges ? (
         <p className="alert alert-info">
           The lines changed after revision {q.revision} was sent. Send a new revision when the quotation is ready.
@@ -474,7 +545,7 @@ function QuoteEditor({ id, onBack }: { id: string; onBack: () => void }) {
                 const pending = !!l.productId && !l.engineUnitPrice;
                 return (
                   <tr key={i}>
-                    <td>
+                    <td style={{ minWidth: 200 }}>
                       <strong>{l.description}</strong>
                       {!l.productId ? <span className="t-body-xs muted"> · other charge</span> : null}
                     </td>
@@ -685,9 +756,6 @@ function QuoteEditor({ id, onBack }: { id: string; onBack: () => void }) {
               Save details
             </button>
           ) : null}
-          <p className="t-body-xs muted">
-            Turning an accepted quotation into an order arrives with checkout and payments (D-06).
-          </p>
         </form>
       </div>
 
@@ -713,14 +781,30 @@ function QuoteEditor({ id, onBack }: { id: string; onBack: () => void }) {
           }}
         />
       ) : null}
+      {converting ? (
+        <ConvertDialog
+          quote={q}
+          onClose={() => setConverting(false)}
+          onDone={(data) => {
+            setConverting(false);
+            apply("Order created.")(data);
+            void client.invalidateQueries({ queryKey: ["orders"] });
+          }}
+        />
+      ) : null}
+      {q.revisions[0] ? <PrintQuote quote={q} /> : null}
       {confirmSend ? (
         <Dialog title={`Send revision ${q.revision + 1}?`} onClose={() => setConfirmSend(false)}>
           <div className="stack">
             <p className="t-body-s">
               This records {rupees(q.totals.total)} (incl. GST) as quoted to {q.contact.name}, valid until{" "}
-              {q.validUntil ? dateText(q.validUntil) : "— (set a date first)"}. The revision can’t be changed
-              afterwards.
+              {q.validUntil ? dateText(q.validUntil) : "—"}. The revision can’t be changed afterwards.
             </p>
+            {!lines.length || !q.validUntil ? (
+              <p className="alert alert-warning">
+                {lines.length ? "Set a “Valid until” date first." : "Add at least one line first."}
+              </p>
+            ) : null}
             <p className="alert alert-info">
               {q.contact.email
                 ? `The quotation is emailed to ${q.contact.email} from sales@, and their reply comes back to the sales inbox.`
@@ -731,7 +815,12 @@ function QuoteEditor({ id, onBack }: { id: string; onBack: () => void }) {
               <button type="button" className="btn btn-secondary" onClick={() => setConfirmSend(false)}>
                 Cancel
               </button>
-              <button type="button" className="btn btn-primary" disabled={send.isPending} onClick={() => send.mutate()}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={send.isPending || !lines.length || !q.validUntil}
+                onClick={() => send.mutate()}
+              >
                 {q.contact.email ? "Send quotation" : "Record as sent"}
               </button>
             </div>
@@ -994,6 +1083,215 @@ function AddOtherLine({
           </button>
           <button type="submit" className="btn btn-primary">
             Add line
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** What the customer was sent, laid out for paper. Hidden on screen. */
+function PrintQuote({ quote: q }: { quote: Quote }) {
+  const sent = q.revisions.reduce((a, b) => (b.revision > a.revision ? b : a));
+  return (
+    <article className="print-sheet print-only" aria-hidden="true">
+      <header className="row-between" style={{ alignItems: "flex-start" }}>
+        <img src="/logo.png" alt="Order My Print" className="sheet-logo" />
+        <div style={{ textAlign: "right" }}>
+          <p className="t-h4">Quotation</p>
+          <p>
+            <strong>{q.number}</strong> · Revision {sent.revision}
+          </p>
+          <p>Date: {dateText(sent.sentAt)}</p>
+          {sent.snapshot.validUntil ? <p>Valid until: {dateText(sent.snapshot.validUntil)}</p> : null}
+        </div>
+      </header>
+      <p>
+        For {q.companyName ? `${q.companyName}, ` : ""}
+        {q.contact.name}
+        {q.gstin ? ` · GSTIN ${q.gstin}` : ""}
+      </p>
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th className="num">Qty</th>
+            <th className="num">Unit price</th>
+            <th className="num">GST</th>
+            <th className="num">Total (incl. GST)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {(sent.snapshot.lines ?? []).map((l, i) => (
+            <tr key={i}>
+              <td>{l.description}</td>
+              <td className="num">{l.quantity.toLocaleString("en-IN")}</td>
+              <td className="num">{rupees(l.unitPrice)}</td>
+              <td className="num">{Number(l.gstRate)}%</td>
+              <td className="num">{l.lineTotal ? rupees(l.lineTotal) : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <dl className="summary sheet-totals">
+        <dt>Subtotal</dt>
+        <dd>{rupees(sent.snapshot.totals.subtotal)}</dd>
+        <dt>GST</dt>
+        <dd>{rupees(sent.snapshot.totals.tax)}</dd>
+        <dt>Total</dt>
+        <dd>{rupees(sent.snapshot.totals.total)}</dd>
+      </dl>
+    </article>
+  );
+}
+
+const STATES = [
+  "Andaman and Nicobar Islands",
+  "Andhra Pradesh",
+  "Arunachal Pradesh",
+  "Assam",
+  "Bihar",
+  "Chandigarh",
+  "Chhattisgarh",
+  "Dadra and Nagar Haveli and Daman and Diu",
+  "Delhi",
+  "Goa",
+  "Gujarat",
+  "Haryana",
+  "Himachal Pradesh",
+  "Jammu and Kashmir",
+  "Jharkhand",
+  "Karnataka",
+  "Kerala",
+  "Ladakh",
+  "Lakshadweep",
+  "Madhya Pradesh",
+  "Maharashtra",
+  "Manipur",
+  "Meghalaya",
+  "Mizoram",
+  "Nagaland",
+  "Odisha",
+  "Puducherry",
+  "Punjab",
+  "Rajasthan",
+  "Sikkim",
+  "Tamil Nadu",
+  "Telangana",
+  "Tripura",
+  "Uttar Pradesh",
+  "Uttarakhand",
+  "West Bengal",
+];
+const emptyAddress = { name: "", line1: "", line2: "", city: "", state: "", pincode: "", phone: "" };
+type AddressForm = typeof emptyAddress;
+const addressBody = (a: AddressForm) =>
+  Object.fromEntries(
+    Object.entries(a)
+      .map(([k, v]) => [k, v.trim()])
+      .filter(([, v]) => v),
+  );
+
+function AddressFields({
+  id,
+  title,
+  value,
+  onChange,
+}: {
+  id: string;
+  title: string;
+  value: AddressForm;
+  onChange: (v: AddressForm) => void;
+}) {
+  const input = (key: keyof AddressForm, label: string, extra: InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <div className="field">
+      <label htmlFor={`${id}-${key}`}>{label}</label>
+      <input
+        id={`${id}-${key}`}
+        value={value[key]}
+        maxLength={120}
+        {...extra}
+        onChange={(e) => onChange({ ...value, [key]: e.target.value })}
+      />
+    </div>
+  );
+  return (
+    <fieldset className="field stack">
+      <legend className="t-label-l">{title}</legend>
+      {input("name", "Name", { required: true, minLength: 2 })}
+      {input("line1", "Address", { required: true, minLength: 3 })}
+      {input("line2", "Area, landmark (optional)")}
+      <div className="grid-2">
+        {input("city", "City", { required: true, minLength: 2 })}
+        {input("pincode", "PIN code", { required: true, inputMode: "numeric", pattern: "[1-9][0-9]{5}", maxLength: 6 })}
+        <div className="field">
+          <label htmlFor={`${id}-state`}>State</label>
+          <select
+            id={`${id}-state`}
+            required
+            value={value.state}
+            onChange={(e) => onChange({ ...value, state: e.target.value })}
+          >
+            <option value="">Choose…</option>
+            {STATES.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </div>
+        {input("phone", "Mobile (optional)", { inputMode: "tel", pattern: "[6-9][0-9]{9}", maxLength: 10 })}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Turns an accepted quotation into an order with exactly the lines and prices that were sent. */
+function ConvertDialog({
+  quote: q,
+  onClose,
+  onDone,
+}: {
+  quote: Quote;
+  onClose: () => void;
+  onDone: (q: Quote) => void;
+}) {
+  const [billing, setBilling] = useState<AddressForm>({ ...emptyAddress, name: q.companyName ?? q.contact.name });
+  const [shipping, setShipping] = useState<AddressForm>({ ...emptyAddress, name: q.contact.name });
+  const [same, setSame] = useState(true);
+  const convert = useMutation({
+    mutationFn: () =>
+      api<Quote>(`/admin/quotes/${q.id}/convert`, {
+        method: "POST",
+        body: { billingAddress: addressBody(billing), ...(same ? {} : { shippingAddress: addressBody(shipping) }) },
+      }),
+    onSuccess: onDone,
+  });
+  const sent = q.revisions.length ? q.revisions.reduce((a, b) => (b.revision > a.revision ? b : a)) : null;
+  return (
+    <Dialog title={`Create an order from ${q.number}`} onClose={onClose} wide>
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          convert.mutate();
+        }}
+      >
+        <p className="t-body-s">
+          The order uses the lines and prices of revision {sent?.revision ?? q.revision}
+          {sent ? ` (${rupees(sent.snapshot.totals.total)} incl. GST)` : ""}. It starts as awaiting payment.
+        </p>
+        <AddressFields id="bill" title="Billing address" value={billing} onChange={setBilling} />
+        <label className="check">
+          <input type="checkbox" checked={same} onChange={(e) => setSame(e.target.checked)} />
+          <span>Deliver to the same address</span>
+        </label>
+        {!same ? <AddressFields id="ship" title="Delivery address" value={shipping} onChange={setShipping} /> : null}
+        {convert.error ? <p className="alert alert-error">{errText(convert.error)}</p> : null}
+        <div className="row" style={{ justifyContent: "flex-end" }}>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={convert.isPending}>
+            Create order
           </button>
         </div>
       </form>

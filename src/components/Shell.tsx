@@ -6,6 +6,7 @@ import { api } from "../lib/api";
 import { NAV } from "../lib/nav";
 import { useSession } from "../lib/session";
 import { StepUpDialog } from "./StepUpDialog";
+import { AlertsBell, GlobalSearch, useAlerts } from "./TopbarTools";
 
 /**
  * Admin layout: sidebar filtered by the role's permissions + top bar.
@@ -17,6 +18,9 @@ export function Shell() {
   const client = useQueryClient();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const alerts = useAlerts();
+  const waiting = (path: string) =>
+    (alerts.data ?? []).filter((a) => a.path === path).reduce((sum, a) => sum + a.count, 0);
 
   // Close the menu after moving to another page.
   useEffect(() => setMenuOpen(false), [pathname]);
@@ -75,6 +79,11 @@ export function Shell() {
                 <NavLink key={item.path} to={item.path} end={item.path === "/"} className="nav-link">
                   <item.icon size={20} aria-hidden="true" />
                   {item.label}
+                  {waiting(item.path) ? (
+                    <span className="nav-count" aria-label={`${waiting(item.path)} waiting`}>
+                      {waiting(item.path)}
+                    </span>
+                  ) : null}
                 </NavLink>
               ))}
             </div>
@@ -97,7 +106,9 @@ export function Shell() {
             <img className="topbar-logo" src="/logo.png" alt="" />
             <span className="env-badge">{import.meta.env.PROD ? "LIVE" : "LOCAL"}</span>
           </div>
+          <GlobalSearch />
           <div className="topbar-user">
+            <AlertsBell />
             <span className="avatar" aria-hidden="true">
               {initials}
             </span>

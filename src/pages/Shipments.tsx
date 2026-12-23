@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { api } from "../lib/api";
-import { dateText, errText } from "../lib/catalogue";
+import { dateText, dateTimeText, errText } from "../lib/catalogue";
 import { useSession } from "../lib/session";
 import { Dialog } from "./CatalogueStructure";
 
-type Status = "PACKED" | "DISPATCHED" | "DELIVERED";
+type Status = "PACKED" | "DISPATCHED" | "IN_TRANSIT" | "OUT_FOR_DELIVERY" | "EXCEPTION" | "DELIVERED" | "RETURNED";
 type Address = { name: string; line1: string; line2?: string; city: string; state: string; pincode: string };
 type Shipment = {
   id: string;
@@ -21,6 +22,8 @@ type Shipment = {
   deliveredAt: string | null;
   order: { id: string; number: string; customer: string; shippingAddress: Address };
   items: { orderItemId: string; product: string; quantity: number; ordered: number }[];
+  nextStatuses: Status[];
+  events: { status: Status; note: string | null; at: string }[];
 };
 type ReadyOrder = {
   id: string;
@@ -34,9 +37,21 @@ type List = { shipments: Shipment[]; carriers: string[] };
 
 const BADGE: Record<Status, [string, string]> = {
   PACKED: ["badge badge-warning", "Packed · not sent"],
-  DISPATCHED: ["badge badge-info", "In transit"],
+  DISPATCHED: ["badge badge-info", "Dispatched"],
+  IN_TRANSIT: ["badge badge-info", "In transit"],
+  OUT_FOR_DELIVERY: ["badge badge-info", "Out for delivery"],
+  EXCEPTION: ["badge badge-error", "Delivery problem"],
   DELIVERED: ["badge badge-success", "Delivered"],
+  RETURNED: ["badge badge-warning", "Returned to us"],
 };
+const FILTERS: [string, string, Status[]][] = [
+  ["all", "All", []],
+  ["packed", "Packed", ["PACKED"]],
+  ["moving", "On the way", ["DISPATCHED", "IN_TRANSIT", "OUT_FOR_DELIVERY"]],
+  ["problem", "Problems", ["EXCEPTION"]],
+  ["delivered", "Delivered", ["DELIVERED"]],
+  ["returned", "Returned", ["RETURNED"]],
+];
 const addressText = (a: Address) =>
   [a.name, a.line1, a.line2, `${a.city}, ${a.state} ${a.pincode}`].filter(Boolean).join(", ");
 
@@ -47,14 +62,21 @@ export function Shipments() {
   const list = useQuery({ queryKey: ["shipments"], queryFn: () => api<List>("/admin/shipments") });
   const ready = useQuery({ queryKey: ["shipments-ready"], queryFn: () => api<ReadyOrder[]>("/admin/shipments/ready") });
   const [creating, setCreating] = useState<ReadyOrder | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const [filter, setFilter] = useState("all");
+  const [params, setParams] = useSearchParams();
+  const open = params.get("shipment");
+  const setOpen = (id: string | null) => setParams(id ? { shipment: id } : {}, { replace: true });
   const canWrite = can("shipments.write");
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ["shipments"] });
     void client.invalidateQueries({ queryKey: ["shipments-ready"] });
+    void client.invalidateQueries({ queryKey: ["alerts"] });
+    void client.invalidateQueries({ queryKey: ["order"] });
   };
   const shipments = list.data?.shipments ?? [];
   const current = shipments.find((s) => s.id === open) ?? null;
+  const wanted = FILTERS.find(([key]) => key === filter)![2];
+  const shown = shipments.filter((s) => !wanted.length || wanted.includes(s.status));
 
   return (
     <>
@@ -85,9 +107,9 @@ export function Shipments() {
                 {ready.data.map((o) => (
                   <tr key={o.id}>
                     <td>
-                      <a className="link" href={`/orders?order=${o.id}`}>
+                      <Link className="link" to={`/orders?order=${o.id}`}>
                         {o.number}
-                      </a>
+                      </Link>
                       <div className="t-body-xs muted">{o.customer}</div>
                     </td>
                     <td>
@@ -125,6 +147,23 @@ export function Shipments() {
         )}
       </section>
 
+      <div className="chips" role="group" aria-label="Filter shipments">
+        {FILTERS.map(([key, label, statuses]) => {
+          const count = shipments.filter((s) => statuses.includes(s.status)).length;
+          return (
+            <button
+              key={key}
+              type="button"
+              className="chip"
+              aria-pressed={filter === key}
+              onClick={() => setFilter(key)}
+            >
+              {label}
+              {count ? <span className="chip-count">{count}</span> : null}
+            </button>
+          );
+        })}
+      </div>
       <div className="table-wrap">
         <table className="table">
           <thead>
@@ -138,7 +177,7 @@ export function Shipments() {
             </tr>
           </thead>
           <tbody>
-            {shipments.map((s) => (
+            {shown.map((s) => (
               <tr key={s.id}>
                 <td>
                   <button type="button" className="link" onClick={() => setOpen(s.id)}>
@@ -157,10 +196,10 @@ export function Shipments() {
                 <td>{dateText(s.dispatchedAt)}</td>
               </tr>
             ))}
-            {list.data && !shipments.length ? (
+            {list.data && !shown.length ? (
               <tr>
                 <td colSpan={6} className="muted">
-                  No shipments yet.
+                  {shipments.length ? "No shipments match." : "No shipments yet."}
                 </td>
               </tr>
             ) : null}
@@ -358,7 +397,17 @@ function ShipmentDialog({
       onChanged();
     },
   });
-  const deliver = useMutation({ mutationFn: () => call("/deliver", "POST"), onSuccess: onChanged });
+  const [step, setStep] = useState<Status | "">("");
+  const [note, setNote] = useState("");
+  const progress = useMutation({
+    mutationFn: () => call("/progress", "POST", { status: step, ...(note.trim() ? { note: note.trim() } : {}) }),
+    onSuccess: () => {
+      setStep("");
+      setNote("");
+      onChanged();
+    },
+  });
+  const needsNote = step === "EXCEPTION" || step === "RETURNED";
   const remove = useMutation({
     mutationFn: () => call("", "DELETE"),
     onSuccess: () => {
@@ -366,15 +415,19 @@ function ShipmentDialog({
       onClose();
     },
   });
-  const error = save.error ?? dispatch.error ?? deliver.error ?? remove.error;
+  const error = save.error ?? dispatch.error ?? progress.error ?? remove.error;
   const packed = s.status === "PACKED";
+  const closed = s.status === "DELIVERED" || s.status === "RETURNED";
   return (
     <Dialog title={`Shipment ${s.number}`} onClose={onClose} wide>
       <div className="stack">
         <dl className="summary">
           <dt>Order</dt>
           <dd>
-            {s.order.number} · {s.order.customer}
+            <Link className="link" to={`/orders?order=${s.order.id}`}>
+              {s.order.number}
+            </Link>{" "}
+            · {s.order.customer}
           </dd>
           <dt>Items</dt>
           <dd>
@@ -391,12 +444,7 @@ function ShipmentDialog({
             {s.deliveredAt ? ` · delivered ${dateText(s.deliveredAt)}` : ""}
           </dd>
         </dl>
-        <CarrierFields
-          value={courier}
-          carriers={carriers}
-          disabled={!canWrite || s.status === "DELIVERED"}
-          onChange={setCourier}
-        />
+        <CarrierFields value={courier} carriers={carriers} disabled={!canWrite || closed} onChange={setCourier} />
         {error ? <p className="alert alert-error">{errText(error)}</p> : null}
         {confirming ? (
           <div className="alert alert-info stack">
@@ -404,7 +452,8 @@ function ShipmentDialog({
               Mark {s.number} as dispatched with {courier.carrier || "—"} · AWB {courier.awb || "—"}?
             </strong>
             <span>
-              This can’t be undone. The customer isn’t notified automatically yet (needs an SMS / email provider, D-25).
+              This can’t be undone. If the order has an email address, the customer gets an email with the tracking
+              number.
             </span>
             <div className="row">
               <button type="button" className="btn btn-secondary" onClick={() => setConfirming(false)}>
@@ -437,7 +486,7 @@ function ShipmentDialog({
               ) : null}
             </div>
             <div className="row">
-              {s.status !== "DELIVERED" ? (
+              {!closed ? (
                 <button
                   type="button"
                   className="btn btn-secondary"
@@ -457,17 +506,72 @@ function ShipmentDialog({
                   Mark as dispatched
                 </button>
               ) : null}
-              {s.status === "DISPATCHED" ? (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={deliver.isPending}
-                  onClick={() => deliver.mutate()}
-                >
-                  Mark as delivered
-                </button>
-              ) : null}
             </div>
+          </div>
+        ) : null}
+        {canWrite && s.nextStatuses.length ? (
+          <form
+            className="stack panel"
+            onSubmit={(e) => {
+              e.preventDefault();
+              progress.mutate();
+            }}
+          >
+            <div className="field">
+              <label htmlFor="sh-step">Courier update</label>
+              <select id="sh-step" value={step} onChange={(e) => setStep(e.target.value as Status)}>
+                <option value="">Choose what happened…</option>
+                {s.nextStatuses.map((n) => (
+                  <option key={n} value={n}>
+                    {BADGE[n][1]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {step ? (
+              <div className="field">
+                <label htmlFor="sh-note">{needsNote ? "What happened?" : "Note (optional)"}</label>
+                <input
+                  id="sh-note"
+                  maxLength={300}
+                  required={needsNote}
+                  minLength={needsNote ? 5 : undefined}
+                  placeholder={needsNote ? "e.g. Address not found, courier will retry tomorrow" : ""}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+                <span className="hint">
+                  {step === "DELIVERED"
+                    ? "The customer is emailed when their order has been delivered."
+                    : step === "RETURNED"
+                      ? "The items go back to Ready to pack so you can send them again."
+                      : "Notes are only for staff."}
+                </span>
+              </div>
+            ) : null}
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={!step || progress.isPending || (needsNote && note.trim().length < 5)}
+            >
+              Save update
+            </button>
+          </form>
+        ) : null}
+        {s.events.length ? (
+          <div>
+            <strong className="t-label-m">History</strong>
+            <ul className="timeline">
+              {s.events.map((e, i) => (
+                <li key={i}>
+                  <strong>{BADGE[e.status][1]}</strong>
+                  <span className="t-body-s muted">
+                    {dateTimeText(e.at)}
+                    {e.note ? ` · ${e.note}` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
         ) : null}
       </div>

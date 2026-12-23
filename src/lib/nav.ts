@@ -52,7 +52,7 @@ export const NAV: NavGroup[] = [
   {
     title: "Operations",
     items: [
-      { label: "Artwork review", path: "/artwork", icon: Image, permission: "artwork.read", ready: false },
+      { label: "Artwork review", path: "/artwork", icon: Image, permission: "artwork.read", ready: true },
       { label: "Order map", path: "/order-map", icon: MapPin, permission: "orders.read", ready: true },
       { label: "Production", path: "/production", icon: Printer, permission: "production.read", ready: true },
       { label: "Quality control", path: "/qc", icon: ClipboardCheck, permission: "production.read", ready: true },
@@ -63,7 +63,7 @@ export const NAV: NavGroup[] = [
     title: "Finance",
     items: [
       { label: "Payments & refunds", path: "/payments", icon: CreditCard, permission: "payments.read", ready: true },
-      { label: "Invoices", path: "/invoices", icon: Receipt, permission: "invoices.read", ready: false },
+      { label: "Invoices", path: "/invoices", icon: Receipt, permission: "invoices.read", ready: true },
       { label: "Coupons", path: "/coupons", icon: Star, permission: "coupons.read", ready: true },
     ],
   },

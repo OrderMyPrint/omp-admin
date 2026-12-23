@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { api } from "../lib/api";
 import { dateTimeText, errText, rupees } from "../lib/catalogue";
 import { useSession } from "../lib/session";
+import { EmailTemplates, type TemplateRow } from "./EmailTemplates";
 
 /* AD-DASH-01 · Overview, AD-MAP-01 · Order flow, AD-RPT-01 · Reports, AD-SET-01 · Settings. */
 
@@ -37,6 +38,12 @@ type Dashboard = {
     refundsToPay: number;
   } | null;
   revenue: { month: string; paidOrders: number; paidTotal: string; refunded: string } | null;
+  artwork: {
+    waiting: number;
+    revisions: number;
+    oldestAt: string | null;
+    oldest: { id: string; fileName: string; orderNumber: string; product: string; submittedAt: string }[];
+  } | null;
 };
 
 const PERIODS: Record<Period, [string, string]> = {
@@ -154,6 +161,8 @@ export function Overview() {
       rows.push(["On hold", d.orders.onHold]);
     }
     if (d.production) rows.push(["Jobs due today", d.production.dueToday], ["Jobs overdue", d.production.overdue]);
+    if (d.artwork)
+      rows.push(["Artwork waiting for review", d.artwork.waiting], ["Artwork sent back", d.artwork.revisions]);
     if (d.quotes) rows.push(["Quotes to action", d.quotes.toAction], ["Quotes sent, awaiting reply", d.quotes.sent]);
     if (d.revenue)
       rows.push(
@@ -222,6 +231,14 @@ export function Overview() {
                 />
               </>
             ) : null}
+            {d.artwork ? (
+              <Kpi
+                label="Artwork to review"
+                value={d.artwork.waiting}
+                note={d.artwork.oldestAt ? `oldest ${age(d.artwork.oldestAt)}` : null}
+                to="/artwork"
+              />
+            ) : null}
             {d.production ? (
               <Kpi
                 label="Jobs due today"
@@ -279,9 +296,44 @@ export function Overview() {
                   </Link>
                 </div>
                 <Bars rows={d.production.byStatus.map((s) => ({ label: JOB_STATUS[s.status], value: s.count }))} />
-                <p className="t-body-xs muted">
-                  Artwork review joins this board when file storage is chosen (decision D-05).
-                </p>
+              </section>
+            ) : null}
+
+            {d.artwork ? (
+              <section className="card" aria-labelledby="artwork-waiting">
+                <div className="row-between">
+                  <h2 id="artwork-waiting" className="t-h5">
+                    Artwork waiting for review
+                  </h2>
+                  <Link to="/artwork" className="link t-label-s">
+                    Review queue
+                  </Link>
+                </div>
+                {d.artwork.oldest.length ? (
+                  <ul className="list-rows">
+                    {d.artwork.oldest.map((a) => (
+                      <li key={a.id}>
+                        <div>
+                          <Link to={`/artwork?file=${a.id}`} className="t-label-l break">
+                            {a.fileName}
+                          </Link>
+                          <p className="t-body-xs muted">
+                            {a.orderNumber} · {a.product}
+                          </p>
+                        </div>
+                        <span className="t-body-xs muted">{age(a.submittedAt)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="t-body-s muted">Nothing waiting.</p>
+                )}
+                {d.artwork.revisions ? (
+                  <p className="t-body-s muted">
+                    {d.artwork.revisions} {d.artwork.revisions === 1 ? "file is" : "files are"} back with the customer
+                    for changes
+                  </p>
+                ) : null}
               </section>
             ) : null}
 
@@ -384,6 +436,15 @@ type Flow = {
   stages: { key: string; label: string; count: number; overdue?: number }[];
   byState: { state: string; total: number; statuses: Record<string, number> }[];
   exceptions: { orderId: string; orderNumber: string; reason: string | null; reviewOn: string | null; state: string }[];
+  deliveryProblems: {
+    shipmentId: string;
+    number: string;
+    orderId: string;
+    orderNumber: string;
+    note: string | null;
+    since: string;
+    state: string;
+  }[];
 };
 
 export function OrderFlow() {
@@ -474,10 +535,23 @@ export function OrderFlow() {
               </section>
               <section className="card" aria-labelledby="exceptions">
                 <h2 id="exceptions" className="t-h5">
-                  Exceptions ({f.exceptions.length})
+                  Exceptions ({f.exceptions.length + f.deliveryProblems.length})
                 </h2>
-                {f.exceptions.length ? (
+                {f.exceptions.length + f.deliveryProblems.length ? (
                   <ul className="list-rows">
+                    {f.deliveryProblems.map((p) => (
+                      <li key={p.shipmentId}>
+                        <div>
+                          <Link to={`/shipments?shipment=${p.shipmentId}`} className="t-label-l">
+                            {p.orderNumber} · delivery problem
+                          </Link>
+                          <p className="t-body-xs muted">
+                            {p.state} · {p.number}
+                            {p.note ? ` · ${p.note}` : ""} · {age(p.since)} ago
+                          </p>
+                        </div>
+                      </li>
+                    ))}
                     {f.exceptions.map((e) => (
                       <li key={e.orderId}>
                         <div>
@@ -494,7 +568,7 @@ export function OrderFlow() {
                     ))}
                   </ul>
                 ) : (
-                  <p className="t-body-s muted">No orders on hold.</p>
+                  <p className="t-body-s muted">No orders on hold and no delivery problems.</p>
                 )}
               </section>
             </div>
@@ -522,6 +596,20 @@ type Report = {
   quotes: { accepted: number; declined: number; rate: number | null };
   dispatch: { shipments: number; withDueDate: number; onTime: number; rate: number | null };
   byCategory: { category: string; amount: string; share: number }[];
+  artwork: {
+    reviewed: number;
+    firstVersions: number;
+    firstApproved: number;
+    firstPassRate: number | null;
+    medianHours: number | null;
+  };
+  production: {
+    finished: number;
+    withDueDate: number;
+    onTime: number;
+    rate: number | null;
+    firstPassRate: number | null;
+  };
 };
 
 const istToday = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
@@ -541,7 +629,9 @@ export function Reports() {
       <div className="page-header">
         <div>
           <h1 className="t-h2">Reports</h1>
-          <p className="t-body-s muted">Paid orders, quotes and dispatch for the dates you choose (India time).</p>
+          <p className="t-body-s muted">
+            Paid orders, quotes, artwork, production and dispatch for the dates you choose (India time).
+          </p>
         </div>
         <div className="row">
           <div className="field">
@@ -573,11 +663,34 @@ export function Reports() {
               value={r.quotes.rate === null ? "—" : `${r.quotes.rate}%`}
               note={`${r.quotes.accepted} of ${r.quotes.accepted + r.quotes.declined} decided`}
             />
-            <Kpi label="Artwork first-pass approval" value="—" note="Arrives with artwork review (D-05)" />
+            <Kpi
+              label="Artwork approved first time"
+              value={r.artwork.firstPassRate === null ? "—" : `${r.artwork.firstPassRate}%`}
+              note={`${r.artwork.firstApproved} of ${r.artwork.firstVersions} first versions reviewed`}
+            />
             <Kpi
               label="On-time dispatch"
               value={r.dispatch.rate === null ? "—" : `${r.dispatch.rate}%`}
               note={`${r.dispatch.onTime} of ${r.dispatch.withDueDate} shipments with a due date`}
+            />
+          </div>
+
+          <div className="kpis kpis-4">
+            <Kpi
+              label="Artwork review time"
+              value={r.artwork.medianHours === null ? "—" : `${r.artwork.medianHours} h`}
+              note={`middle value of ${r.artwork.reviewed} reviews`}
+            />
+            <Kpi label="Jobs finished" value={r.production.finished} />
+            <Kpi
+              label="Jobs finished on time"
+              value={r.production.rate === null ? "—" : `${r.production.rate}%`}
+              note={`${r.production.onTime} of ${r.production.withDueDate} jobs with a due date`}
+            />
+            <Kpi
+              label="Passed quality first time"
+              value={r.production.firstPassRate === null ? "—" : `${r.production.firstPassRate}%`}
+              note="of finished jobs"
             />
           </div>
 
@@ -636,7 +749,10 @@ type Business = {
   gstin: string | null;
   registeredAddress: string | null;
   grievanceOfficer: { name: string; email: string } | null;
+  invoicePrefix: string | null;
+  creditNotePrefix: string | null;
 };
+type StoreStatus = { provider: string | null; ready: boolean };
 type SettingsData = {
   business: Business;
   updatedAt: string | null;
@@ -649,7 +765,7 @@ type SettingsData = {
     maxAttempts: number;
     lockMinutes: number;
   };
-  artwork: { decision: string };
+  storage: { artwork: StoreStatus; media: StoreStatus; virusScan: boolean };
   notifications: { decision: string; templates: string[] };
   email?: EmailStatus;
 };
@@ -661,7 +777,7 @@ type EmailStatus = {
   problem: string | null;
   senders: { noreply: string; support: string; sales: string } | null;
   inboxes: { support: string; sales: string } | null;
-  templates: { tag: string; name: string; from: "noreply" | "support" | "sales"; to: string }[];
+  templates: TemplateRow[];
 };
 
 type LaunchSettings = {
@@ -951,16 +1067,7 @@ function EmailCard({ email }: { email?: EmailStatus }) {
               </dd>
             </div>
           </dl>
-          <ul className="list-rows">
-            {email.templates.map((t) => (
-              <li key={t.tag}>
-                <span className="t-body-m">{t.name}</span>
-                <span className="t-body-xs muted">
-                  {t.from}@ → {t.to}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <EmailTemplates rows={email.templates} />
           {test.isError ? <p className="alert alert-error">{errText(test.error)}</p> : null}
           {test.data ? (
             <p className="alert alert-success" role="status">
@@ -992,6 +1099,8 @@ export function Settings() {
     registeredAddress: "",
     officerName: "",
     officerEmail: "",
+    invoicePrefix: "",
+    creditNotePrefix: "",
   });
   const [saved, setSaved] = useState(false);
   const b = q.data?.business;
@@ -1003,6 +1112,8 @@ export function Settings() {
         registeredAddress: b.registeredAddress ?? "",
         officerName: b.grievanceOfficer?.name ?? "",
         officerEmail: b.grievanceOfficer?.email ?? "",
+        invoicePrefix: b.invoicePrefix ?? "",
+        creditNotePrefix: b.creditNotePrefix ?? "",
       });
   }, [b]);
   const save = useMutation({
@@ -1017,6 +1128,8 @@ export function Settings() {
             form.officerName.trim() || form.officerEmail.trim()
               ? { name: form.officerName, email: form.officerEmail }
               : null,
+          invoicePrefix: form.invoicePrefix,
+          creditNotePrefix: form.creditNotePrefix,
         },
       }),
     onSuccess: (data) => {
@@ -1042,7 +1155,7 @@ export function Settings() {
         <div>
           <h1 className="t-h2">Settings</h1>
           <p className="t-body-s muted">
-            Launch, business details, sign-in rules, artwork limits, email and customer messages.
+            Launch, business details, invoice numbers, sign-in rules, file storage, email and customer messages.
           </p>
         </div>
         <button type="submit" className="btn btn-primary" disabled={!q.data || save.isPending}>
@@ -1101,6 +1214,36 @@ export function Settings() {
               maxLength={500}
             />
           </div>
+          <div className="grid-2">
+            <div className="field">
+              <label htmlFor="inv-prefix">Invoice number starts with</label>
+              <input
+                id="inv-prefix"
+                className="mono"
+                value={form.invoicePrefix}
+                onChange={set("invoicePrefix")}
+                placeholder="e.g. INV"
+                maxLength={3}
+                autoCapitalize="characters"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="cn-prefix">Credit note number starts with</label>
+              <input
+                id="cn-prefix"
+                className="mono"
+                value={form.creditNotePrefix}
+                onChange={set("creditNotePrefix")}
+                placeholder="e.g. CN"
+                maxLength={3}
+                autoCapitalize="characters"
+              />
+            </div>
+          </div>
+          <p className="t-body-xs muted">
+            Up to 3 letters or digits each, and different from each other. Numbers look like{" "}
+            {(form.invoicePrefix || "INV").toUpperCase()}/26-27/00001 and restart every financial year.
+          </p>
           <fieldset className="field">
             <legend className="label">Grievance officer</legend>
             <div className="grid-2">
@@ -1154,11 +1297,41 @@ export function Settings() {
 
         <section className="card" aria-labelledby="set-artwork">
           <h2 id="set-artwork" className="t-h5">
-            Artwork uploads
+            File storage
           </h2>
-          <p className="t-body-s muted">
-            File size, accepted types and how long files are kept are set once file storage and virus scanning are
-            chosen ({q.data?.artwork.decision ?? "D-05"}, D-29).
+          <ul className="list-rows">
+            {(
+              [
+                ["Customer artwork (private)", q.data?.storage.artwork],
+                ["Website images (public)", q.data?.storage.media],
+              ] as const
+            ).map(([label, store]) => (
+              <li key={label}>
+                <span className="t-body-m">{label}</span>
+                <span className={`badge ${store?.ready ? "badge-success" : "badge-warning"}`}>
+                  {!store
+                    ? "Loading…"
+                    : !store.ready
+                      ? "Not connected"
+                      : store.provider === "local"
+                        ? "Development"
+                        : "Vercel Blob"}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {q.data && !q.data.storage.virusScan ? (
+            <p className="alert alert-warning">
+              Artwork files are checked for type and size but not scanned for viruses (D-29). Open them on a computer
+              with up-to-date antivirus software.
+            </p>
+          ) : null}
+          <p className="t-body-xs muted">
+            Accepted file types, size limits, bleed and safe area are set per product in{" "}
+            <Link className="link" to="/catalogue">
+              Catalogue
+            </Link>
+            .
           </p>
         </section>
 

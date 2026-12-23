@@ -1,7 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ImagePlus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, ApiError } from "../lib/api";
+import { imageSrc, UploadImageDialog } from "../components/ImagePicker";
 import { useSession } from "../lib/session";
 
 type Json = any;
@@ -812,12 +814,38 @@ function Media() {
       setNotice({ tone: "error", text: errText(e) });
     }
   };
+  const [adding, setAdding] = useState(false);
+  const remove = async (m: Json) => {
+    if (!confirm(`Delete ${m.fileName}? This can’t be undone.`)) return;
+    try {
+      await api(`/admin/content/media/${m.id}`, { method: "DELETE" });
+      setNotice({ tone: "success", text: `${m.fileName} deleted.` });
+      void client.invalidateQueries({ queryKey: ["media"] });
+    } catch (e) {
+      setNotice({ tone: "error", text: errText(e) });
+    }
+  };
   return (
     <>
-      <p className="alert alert-info">
-        Uploading new images arrives with file storage (decision D-05). Brand logo files are supplied masters and are
-        never edited here.
-      </p>
+      <div className="row-between">
+        <p className="t-body-s muted">
+          Pictures for pages, products and categories. The brand logo is never edited here.
+        </p>
+        {can("media.write") ? (
+          <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
+            <ImagePlus size={16} aria-hidden="true" /> Upload image
+          </button>
+        ) : null}
+      </div>
+      {adding ? (
+        <UploadImageDialog
+          onClose={() => setAdding(false)}
+          onDone={(m) => {
+            setAdding(false);
+            setNotice({ tone: "success", text: `${m.fileName} added to the library.` });
+          }}
+        />
+      ) : null}
       <Notice notice={notice} />
       <div className="table-wrap">
         <table className="table">
@@ -826,22 +854,44 @@ function Media() {
               <th>Image</th>
               <th>Alt text (required to publish)</th>
               <th>Used on</th>
+              <th />
             </tr>
           </thead>
           <tbody>
             {(media.data ?? []).map((m) => (
               <tr key={m.id}>
-                <td className="mono">{m.fileName}</td>
+                <td>
+                  <img className="thumb" src={imageSrc(m.url)} alt="" loading="lazy" />
+                  <div className="mono break">{m.fileName}</div>
+                  {m.width && m.height ? (
+                    <div className="t-body-xs muted">
+                      {m.width} × {m.height}
+                    </div>
+                  ) : null}
+                </td>
                 <td>
                   <input
                     aria-label={`Alt text for ${m.fileName}`}
+                    className="cell-input"
                     defaultValue={m.alt}
                     disabled={!can("media.write")}
-                    style={{ width: "100%" }}
+                    style={{ width: "100%", minWidth: 180, textAlign: "left" }}
                     onBlur={(e) => e.target.value !== m.alt && saveAlt(m.id, e.target.value)}
                   />
                 </td>
                 <td>{m.usedOn.length ? m.usedOn.join(", ") : <span className="muted">Not used</span>}</td>
+                <td className="num">
+                  {can("media.write") && !m.usedOn.length ? (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-icon"
+                      aria-label={`Delete ${m.fileName}`}
+                      onClick={() => void remove(m)}
+                    >
+                      <Trash2 size={16} aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </td>
               </tr>
             ))}
           </tbody>

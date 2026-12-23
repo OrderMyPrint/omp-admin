@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
+import { FileUp, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api, ApiError } from "../lib/api";
@@ -20,6 +20,8 @@ import {
   type VersionStatus,
 } from "../lib/catalogue";
 import { useSession } from "../lib/session";
+import { parseTiers } from "../lib/tiers";
+import { Dialog } from "./CatalogueStructure";
 
 type Notice = { tone: "success" | "error"; text: string } | null;
 const STATUS: Record<VersionStatus, [string, string]> = {
@@ -434,6 +436,78 @@ function VersionView({
 
 const money = (value: string) => value.trim();
 
+function ImportTiersDialog({
+  current,
+  onClose,
+  onImport,
+}: {
+  current: number;
+  onClose: () => void;
+  onImport: (tiers: PricingDocument["tiers"]) => void;
+}) {
+  const [text, setText] = useState("");
+  const parsed = text.trim() ? parseTiers(text) : null;
+  return (
+    <Dialog title="Import tiers" onClose={onClose} wide>
+      <div className="stack">
+        <p className="t-body-s">
+          Two columns: quantity and unit price in rupees. Choose a CSV file, or copy the cells from a spreadsheet and
+          paste them.
+        </p>
+        <div className="field">
+          <label htmlFor="tiers-file">CSV file</label>
+          <input
+            id="tiers-file"
+            type="file"
+            accept=".csv,text/csv,text/plain"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void file.text().then(setText);
+            }}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="tiers-text">Or paste here</label>
+          <textarea
+            id="tiers-text"
+            rows={6}
+            className="mono"
+            placeholder="quantity,unit price"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </div>
+        {parsed?.problems.length ? (
+          <div className="alert alert-error" role="alert">
+            {parsed.problems.slice(0, 6).map((p) => (
+              <p key={p}>{p}</p>
+            ))}
+          </div>
+        ) : parsed ? (
+          <p className="alert alert-info">
+            {parsed.tiers.length} tiers, from {parsed.tiers[0].minQty.toLocaleString("en-IN")} to{" "}
+            {parsed.tiers[parsed.tiers.length - 1].minQty.toLocaleString("en-IN")}. They replace the {current} tiers in
+            this draft. Nothing goes live until you save and publish.
+          </p>
+        ) : null}
+        <div className="row" style={{ justifyContent: "flex-end" }}>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!parsed || !!parsed.problems.length}
+            onClick={() => parsed && onImport(parsed.tiers)}
+          >
+            Replace tiers
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 function TiersCard({
   doc,
   setDoc,
@@ -447,6 +521,7 @@ function TiersCard({
   unit: string;
   product: ProductDetail;
 }) {
+  const [importing, setImporting] = useState(false);
   const setTier = (i: number, patch: Partial<PricingDocument["tiers"][number]>) =>
     setDoc({ ...doc, tiers: doc.tiers.map((t, j) => (j === i ? { ...t, ...patch } : t)) });
   return (
@@ -531,7 +606,20 @@ function TiersCard({
           >
             <Plus size={16} aria-hidden="true" /> Add tier
           </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setImporting(true)}>
+            <FileUp size={16} aria-hidden="true" /> Import CSV
+          </button>
         </div>
+      ) : null}
+      {importing ? (
+        <ImportTiersDialog
+          current={doc.tiers.length}
+          onClose={() => setImporting(false)}
+          onImport={(tiers) => {
+            setDoc({ ...doc, tiers });
+            setImporting(false);
+          }}
+        />
       ) : null}
     </section>
   );

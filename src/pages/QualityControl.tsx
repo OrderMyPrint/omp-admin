@@ -4,9 +4,9 @@ import { api } from "../lib/api";
 import { errText } from "../lib/catalogue";
 import { useSession } from "../lib/session";
 import { Dialog } from "./CatalogueStructure";
-import type { ChecklistItem, Job } from "./Production";
+import type { Job } from "./Production";
 
-type Queue = { jobs: Job[]; checklist: ChecklistItem[] };
+type Queue = { jobs: Job[] };
 
 /** AD-QC-01 / 01b · Quality control. */
 export function QualityControl() {
@@ -20,7 +20,7 @@ export function QualityControl() {
   const [notice, setNotice] = useState<string | null>(null);
   const jobs = queue.data?.jobs ?? [];
   const job = jobs.find((j) => j.id === selected) ?? jobs[0] ?? null;
-  const checklist = queue.data?.checklist ?? [];
+  const checklist = job?.checks ?? [];
   const canQc = can("qc.write");
 
   useEffect(() => {
@@ -110,7 +110,7 @@ export function QualityControl() {
                 ))}
               </fieldset>
               <p className="t-body-xs muted">
-                This is a general checklist. Product-specific checklists can be added once the business supplies them.
+                The general checks plus this product’s own. Add a product’s checks in Products &amp; categories.
               </p>
               <div className="field">
                 <label htmlFor="qc-notes">Notes</label>

@@ -12,6 +12,7 @@ import {
   type ProductRow,
   type UploadTiming,
 } from "../lib/catalogue";
+import { ImagePicker } from "../components/ImagePicker";
 import { useSession } from "../lib/session";
 import {
   AddSlotForm,
@@ -183,8 +184,24 @@ function ProductsTab({ onEdit }: { onEdit: (id: string) => void }) {
 
 // ---------- AD-CAT-01 · Categories ----------
 
-type CategoryForm = { slug: string; name: string; summary: string; lead: string; about: string; isVisible: boolean };
-const emptyCategory: CategoryForm = { slug: "", name: "", summary: "", lead: "", about: "", isVisible: false };
+type CategoryForm = {
+  slug: string;
+  name: string;
+  summary: string;
+  lead: string;
+  about: string;
+  imageUrl: string;
+  isVisible: boolean;
+};
+const emptyCategory: CategoryForm = {
+  slug: "",
+  name: "",
+  summary: "",
+  lead: "",
+  about: "",
+  imageUrl: "",
+  isVisible: false,
+};
 
 function CategoriesTab() {
   const { can } = useSession();
@@ -213,6 +230,7 @@ function CategoriesTab() {
         summary: current.summary,
         lead: current.lead,
         about: current.about,
+        imageUrl: current.imageUrl,
         isVisible: current.isVisible,
       });
   }, [selected, current]);
@@ -234,6 +252,7 @@ function CategoriesTab() {
         lead: form.lead,
         about: form.about,
       };
+      if (current && form.imageUrl && form.imageUrl !== current.imageUrl) body.imageUrl = form.imageUrl;
       if (current && form.isVisible !== current.isVisible) body.isVisible = form.isVisible;
       return api<Category>(`/admin/catalogue/categories/${selected}`, { method: "PATCH", body });
     },
@@ -412,6 +431,15 @@ function CategoriesTab() {
               />
             </div>
             {selected !== "new" ? (
+              <ImagePicker
+                id="cat-image"
+                label="Category image"
+                value={form.imageUrl}
+                disabled={!write}
+                onChange={(imageUrl) => set({ imageUrl })}
+              />
+            ) : null}
+            {selected !== "new" ? (
               <label className="check">
                 <input
                   type="checkbox"
@@ -567,17 +595,12 @@ function DetailsTab({ product }: { product: ProductDetail }) {
     turnaroundMaxDays: product.turnaroundMaxDays,
     uploadTiming: product.uploadTiming,
     imageUrl: product.imageUrl,
+    qcChecklist: product.qcChecklist.join("\n"),
     isVisible: product.isVisible,
   });
   const [form, setForm] = useState(initial);
   const [notice, setNotice] = useState<Notice>(null);
   const client = useQueryClient();
-  const media = useQuery({
-    queryKey: ["media"],
-    queryFn: () => api<{ id: string; url: string; fileName: string; mimeType: string }[]>("/admin/content/media"),
-    enabled: can("content.read"),
-  });
-  const images = (media.data ?? []).filter((m) => m.mimeType.startsWith("image/"));
   useEffect(() => setForm(initial()), [product]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = useProductSave(product.id, setNotice);
   const set = (patch: Partial<ReturnType<typeof initial>>) => setForm((f) => ({ ...f, ...patch }));
@@ -586,6 +609,11 @@ function DetailsTab({ product }: { product: ProductDetail }) {
     const body: Record<string, unknown> = {};
     const start = initial();
     for (const [k, v] of Object.entries(form)) if (v !== start[k as keyof typeof start]) body[k] = v;
+    if (typeof body.qcChecklist === "string")
+      body.qcChecklist = body.qcChecklist
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
     if (!Object.keys(body).length) return setNotice({ tone: "success", text: "No changes to save." });
     save.mutate({ path: `/admin/catalogue/products/${product.id}`, body });
   };
@@ -693,37 +721,13 @@ function DetailsTab({ product }: { product: ProductDetail }) {
           <h2 id="ordering-title" className="t-h4">
             Artwork &amp; ordering
           </h2>
-          <div className="field">
-            <label htmlFor="p-image">Product image</label>
-            {images.length ? (
-              <select
-                id="p-image"
-                disabled={!write}
-                value={form.imageUrl}
-                onChange={(e) => set({ imageUrl: e.target.value })}
-              >
-                <option value="">No image</option>
-                {!images.some((m) => m.url === form.imageUrl) && form.imageUrl ? (
-                  <option value={form.imageUrl}>{form.imageUrl}</option>
-                ) : null}
-                {images.map((m) => (
-                  <option key={m.id} value={m.url}>
-                    {m.fileName}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                id="p-image"
-                disabled={!write}
-                placeholder="/images/product.png"
-                value={form.imageUrl}
-                onChange={(e) => set({ imageUrl: e.target.value })}
-              />
-            )}
-            {form.imageUrl ? <img className="thumb" src={form.imageUrl} alt="" /> : null}
-            <span className="hint">From the media library. Uploading new images arrives with file storage (D-05).</span>
-          </div>
+          <ImagePicker
+            id="p-image"
+            label="Product image"
+            value={form.imageUrl}
+            disabled={!write}
+            onChange={(imageUrl) => set({ imageUrl })}
+          />
           <div className="field">
             <label htmlFor="p-timing">Artwork timing</label>
             <select
@@ -764,6 +768,20 @@ function DetailsTab({ product }: { product: ProductDetail }) {
                 onChange={(e) => set({ turnaroundMaxDays: Number(e.target.value) })}
               />
             </div>
+          </div>
+          <div className="field">
+            <label htmlFor="p-qc">Extra quality checks</label>
+            <textarea
+              id="p-qc"
+              rows={4}
+              disabled={!write}
+              placeholder={"One check per line, e.g.\nWhite ink covers the whole logo"}
+              value={form.qcChecklist}
+              onChange={(e) => set({ qcChecklist: e.target.value })}
+            />
+            <span className="hint">
+              Added to the general checklist in Quality control and on the job card. One per line, up to 20.
+            </span>
           </div>
           <div className="field">
             <span className="label">Tax</span>

@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { api } from "../lib/api";
+import { ARTWORK_STATUS, type SlotState } from "../lib/artwork";
 import { dateText, dateTimeText, errText } from "../lib/catalogue";
 import { useSession } from "../lib/session";
 import { Dialog } from "./CatalogueStructure";
@@ -25,6 +27,7 @@ export type Job = {
   quantity: number;
   spec: string;
   order: OrderRef;
+  checks: ChecklistItem[];
 };
 type Startable = {
   orderItemId: string;
@@ -32,6 +35,7 @@ type Startable = {
   quantity: number;
   spec: string;
   onCredit: boolean;
+  artwork: { ready: boolean; slots: SlotState[] };
   order: OrderRef & { paidAt: string | null };
 };
 export type ChecklistItem = { key: string; label: string };
@@ -54,7 +58,9 @@ export function Production() {
   const client = useQueryClient();
   const board = useQuery({ queryKey: ["production"], queryFn: () => api<Board>("/admin/production") });
   const [starting, setStarting] = useState<Startable | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const open = params.get("job");
+  const setOpen = (id: string | null) => setParams(id ? { job: id } : {}, { replace: true });
   const [dragging, setDragging] = useState<string | null>(null);
   const canWrite = can("production.write");
   const refresh = () => {
@@ -75,8 +81,8 @@ export function Production() {
         <div>
           <h1 className="t-h2">Production</h1>
           <p className="t-body-s muted">
-            A job starts once the order is paid (or its company has credit terms) and the artwork has been checked. Drag
-            a card to the next stage; quality control passes it to Done.
+            A job starts once the order is paid (or its company has credit terms) and its artwork is approved. Drag a
+            card to the next stage; quality control passes it to Done.
           </p>
         </div>
       </div>
@@ -94,6 +100,7 @@ export function Production() {
                   <th>Item</th>
                   <th className="num">Qty</th>
                   <th>Payment</th>
+                  <th>Artwork</th>
                   <th />
                 </tr>
               </thead>
@@ -101,9 +108,9 @@ export function Production() {
                 {board.data.startable.map((s) => (
                   <tr key={s.orderItemId}>
                     <td>
-                      <a className="link" href={`/orders?order=${s.order.id}`}>
+                      <Link className="link" to={`/orders?order=${s.order.id}`}>
                         {s.order.number}
-                      </a>
+                      </Link>
                       <div className="t-body-xs muted">{s.order.customer}</div>
                     </td>
                     <td>
@@ -119,12 +126,28 @@ export function Production() {
                       )}
                       {s.order.onHold ? <span className="badge badge-warning">On hold</span> : null}
                     </td>
+                    <td>
+                      {s.artwork.ready ? (
+                        <span className="badge badge-success">Approved</span>
+                      ) : (
+                        <span className="stack" style={{ gap: 4, alignItems: "flex-start" }}>
+                          {s.artwork.slots
+                            .filter((a) => a.status !== "APPROVED" && a.status !== "WAIVED")
+                            .map((a) => (
+                              <span key={a.key} className={ARTWORK_STATUS[a.status][0]}>
+                                {a.label} · {ARTWORK_STATUS[a.status][1].toLowerCase()}
+                              </span>
+                            ))}
+                        </span>
+                      )}
+                    </td>
                     <td className="num">
                       {canWrite ? (
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
-                          disabled={s.order.onHold}
+                          disabled={s.order.onHold || !s.artwork.ready}
+                          title={s.artwork.ready ? undefined : "The artwork isn’t approved yet"}
                           onClick={() => setStarting(s)}
                         >
                           Start job
@@ -140,8 +163,11 @@ export function Production() {
           <p className="t-body-s muted">Nothing is waiting to start. Paid order items appear here.</p>
         )}
         <p className="t-body-xs muted">
-          Artwork review inside the admin arrives with file storage (D-05). Until then, check the artwork outside the
-          system and confirm it when you start the job.
+          Files are approved in{" "}
+          <Link className="link" to="/artwork">
+            Artwork review
+          </Link>
+          . If an item needs no file, mark it on the order page.
         </p>
       </section>
 
@@ -231,14 +257,13 @@ export function Production() {
 }
 
 function StartJob({ item, onClose, onStarted }: { item: Startable; onClose: () => void; onStarted: () => void }) {
-  const [form, setForm] = useState({ artworkChecked: false, artworkNote: "", dueOn: "", station: "" });
+  const [form, setForm] = useState({ artworkNote: "", dueOn: "", station: "" });
   const start = useMutation({
     mutationFn: () =>
       api<Job>("/admin/production/jobs", {
         method: "POST",
         body: {
           orderItemId: item.orderItemId,
-          artworkChecked: form.artworkChecked,
           ...(form.artworkNote.trim() ? { artworkNote: form.artworkNote.trim() } : {}),
           ...(form.dueOn ? { dueOn: form.dueOn } : {}),
           ...(form.station.trim() ? { station: form.station.trim() } : {}),
@@ -272,20 +297,12 @@ function StartJob({ item, onClose, onStarted }: { item: Startable; onClose: () =
             This order isn’t paid. It can start because the customer’s company has approved credit terms.
           </p>
         ) : null}
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={form.artworkChecked}
-            onChange={(e) => setForm({ ...form, artworkChecked: e.target.checked })}
-          />{" "}
-          I confirm the artwork for this item has been checked and approved by the customer
-        </label>
         <div className="field">
-          <label htmlFor="sj-note">Artwork note (optional)</label>
+          <label htmlFor="sj-note">Note for the shop floor (optional)</label>
           <input
             id="sj-note"
             maxLength={500}
-            placeholder="Where the approved file is, who approved it"
+            placeholder="Printed on the job card"
             value={form.artworkNote}
             onChange={(e) => setForm({ ...form, artworkNote: e.target.value })}
           />
@@ -315,7 +332,7 @@ function StartJob({ item, onClose, onStarted }: { item: Startable; onClose: () =
           <button type="button" className="btn btn-secondary" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="btn btn-primary" disabled={!form.artworkChecked || start.isPending}>
+          <button type="submit" className="btn btn-primary" disabled={start.isPending}>
             Start job
           </button>
         </div>
@@ -350,7 +367,10 @@ function JobCard({
           <dd>{job.spec || "—"}</dd>
           <dt>Order</dt>
           <dd>
-            {job.order.number} · {job.order.customer}
+            <Link className="link" to={`/orders?order=${job.order.id}`}>
+              {job.order.number}
+            </Link>{" "}
+            · {job.order.customer}
           </dd>
           <dt>Stage</dt>
           <dd>
@@ -360,7 +380,7 @@ function JobCard({
           <dt>Due</dt>
           <dd>{dateText(job.dueOn)}</dd>
           <dt>Artwork</dt>
-          <dd>Confirmed at start{job.artworkNote ? ` — ${job.artworkNote}` : ""}</dd>
+          <dd>Approved{job.artworkNote ? ` — ${job.artworkNote}` : ""}</dd>
           <dt>Started</dt>
           <dd>{dateTimeText(job.createdAt)}</dd>
           {job.onCredit ? (
@@ -376,6 +396,14 @@ function JobCard({
             </>
           ) : null}
         </dl>
+        <div>
+          <strong className="t-label-m">Quality checks</strong>
+          <ul className="check-print">
+            {job.checks.map((c) => (
+              <li key={c.key}>{c.label}</li>
+            ))}
+          </ul>
+        </div>
         {job.order.onHold ? (
           <p className="alert alert-info">The order is on hold, so this job is paused until it’s released.</p>
         ) : null}
@@ -392,9 +420,9 @@ function JobCard({
                 ))
               : null}
             {job.status === "QUALITY_CHECK" ? (
-              <a className="btn btn-primary" href="/qc">
+              <Link className="btn btn-primary" to="/qc">
                 Open quality control
-              </a>
+              </Link>
             ) : null}
           </div>
         </div>
